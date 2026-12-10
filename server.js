@@ -11,6 +11,7 @@ const { CandlelightAdapter, scanCandlelightDevices } = require("./lib/candleligh
 const { VirtualAdapter } = require("./lib/virtualAdapter");
 const { DumpRecorder } = require("./lib/recorder");
 const { LogReplayer } = require("./lib/replayer");
+const { ObdInterface } = require("./lib/obd/obdInterface");
 
 const PUBLIC_DIR = path.join(__dirname, "public");
 const WORKSPACE_DIR = path.resolve(__dirname, "..");
@@ -28,8 +29,9 @@ const MIME_TYPES = {
 
 const ALLOWED_EXTS = new Set([".asc", ".log", ".trc", ".candump", ".dbc"]);
 
-// Global active adapter, recorder, replayer & SSE clients
+// Global active adapter, recorder, replayer, OBD interface & SSE clients
 let activeAdapter = null;
+let activeObd = null;
 const recorder = new DumpRecorder(WORKSPACE_DIR);
 const replayer = new LogReplayer(WORKSPACE_DIR);
 const sseClients = new Set();
@@ -254,6 +256,10 @@ function createServer() {
 
       if (req.method === "POST" && pathname === "/api/adapter/connect") {
         const body = await readJsonBody(req);
+        if (activeObd) {
+          activeObd.destroy();
+          activeObd = null;
+        }
         if (activeAdapter) {
           await activeAdapter.disconnect();
           activeAdapter = null;
@@ -270,6 +276,7 @@ function createServer() {
         attachAdapterEvents(adapter);
         const info = await adapter.connect(body.target);
         activeAdapter = adapter;
+        activeObd = new ObdInterface(adapter, { fdf: Boolean(info?.supportsFd), txDl: info?.supportsFd ? 64 : 8 });
         const snap = getAdapterSnapshot();
         broadcastSse("snapshot", snap);
         return sendJson(res, 200, { ok: true, info, snapshot: snap });
@@ -278,6 +285,10 @@ function createServer() {
       if (req.method === "POST" && pathname === "/api/adapter/disconnect") {
         replayer.stop();
         if (recorder.active) recorder.stop();
+        if (activeObd) {
+          activeObd.destroy();
+          activeObd = null;
+        }
         if (activeAdapter) {
           await activeAdapter.disconnect();
           activeAdapter = null;
@@ -435,6 +446,79 @@ function createServer() {
         }
         saveShortcuts(body.shortcuts);
         return sendJson(res, 200, { ok: true, shortcuts: body.shortcuts });
+      }
+
+      // --- OBD-II / UDS / ISO-TP Diagnostics Interface ---
+      if (req.method === "GET" && pathname === "/api/obd/status") {
+        return sendJson(res, 200, {
+          ready: Boolean(activeAdapter?.streaming && activeObd),
+          config: activeObd ? activeObd.getConfig() : null,
+        });
+      }
+
+      if (pathname.startsWith("/api/obd/") && req.method === "POST") {
+        if (!activeObd || !activeAdapter?.connected) {
+          return sendJson(res, 400, { error: "No CAN adapter connected" });
+        }
+        const body = await readJsonBody(req);
+
+        if (pathname === "/api/obd/configure") {
+          return sendJson(res, 200, { ok: true, config: activeObd.configure(body) });
+        }
+        if (!activeAdapter.streaming) {
+          return sendJson(res, 400, { error: "CAN adapter bus must be started (streaming) before OBD requests" });
+        }
+        if (pathname === "/api/obd/scan-ecus") {
+          const ecus = await activeObd.scanEcus(body);
+          return sendJson(res, 200, { ok: true, ecus });
+        }
+        if (pathname === "/api/obd/request") {
+          const txId = Number(body.txId ?? activeObd.config.txId);
+          const rxId = Number(body.rxId ?? activeObd.config.rxId);
+          const pdu = Buffer.from(String(body.pduHex || "").replace(/[^0-9a-fA-F]/g, ""), "hex");
+          const resp = await activeObd.uds.rawRequest(txId, rxId, pdu, body);
+          return sendJson(res, 200, {
+            ok: true,
+            canId: resp.canId,
+            fdf: resp.fdf,
+            pduHex: resp.pdu.toString("hex").toUpperCase(),
+          });
+        }
+        if (pathname === "/api/obd/read-did") {
+          const txId = Number(body.txId ?? activeObd.config.txId);
+          const rxId = Number(body.rxId ?? activeObd.config.rxId);
+          const dids = (Array.isArray(body.dids) ? body.dids : [body.did]).map((d) =>
+            typeof d === "string" ? parseInt(d.replace(/^0x/i, ""), 16) : Number(d)
+          );
+          const out = await activeObd.uds.readDataByIdentifier(txId, rxId, dids, body);
+          return sendJson(res, 200, { ok: true, items: out.items, pduHex: out.raw.toString("hex").toUpperCase() });
+        }
+        if (pathname === "/api/obd/read-dtcs") {
+          const txId = Number(body.txId ?? activeObd.config.txId);
+          const rxId = Number(body.rxId ?? activeObd.config.rxId);
+          const out = await activeObd.uds.readDtcByStatusMask(txId, rxId, body.statusMask ?? 0xff, body);
+          return sendJson(res, 200, { ok: true, ...out, raw: out.raw.toString("hex").toUpperCase() });
+        }
+        if (pathname === "/api/obd/clear-dtcs") {
+          const txId = Number(body.txId ?? activeObd.config.txId);
+          const rxId = Number(body.rxId ?? activeObd.config.rxId);
+          const out = await activeObd.uds.clearDiagnosticInformation(txId, rxId, body.group ?? 0xffffff, body);
+          return sendJson(res, 200, { ok: true, cleared: out.cleared });
+        }
+        if (pathname === "/api/obd/tester-present") {
+          const txId = Number(body.txId ?? activeObd.config.txId);
+          const rxId = Number(body.rxId ?? activeObd.config.rxId);
+          if (body.action === "start") {
+            activeObd.uds.startTesterPresent(txId, body.suppressResponse === false ? rxId : null, body.intervalMs ?? 2000, body.suppressResponse !== false, body);
+            return sendJson(res, 200, { ok: true, testerPresentActive: true });
+          }
+          if (body.action === "stop") {
+            activeObd.uds.stopTesterPresent();
+            return sendJson(res, 200, { ok: true, testerPresentActive: false });
+          }
+          const out = await activeObd.uds.testerPresent(txId, rxId, Boolean(body.suppressResponse), body);
+          return sendJson(res, 200, { ok: true, ...out });
+        }
       }
 
       // --- Static files ---
