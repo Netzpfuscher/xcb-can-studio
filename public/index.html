@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>XCB CAN Studio — Megane E-Tech Trace, Live CAN-FD &amp; E2E Discovery</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Bar: Brand + Quick Record & Marker Controls -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-badge">XCB CAN</span>
+        <span>Megane E-Tech Studio</span>
+        <span id="activeFilesSummary" style="font-size:11px;font-weight:400;color:var(--text-dim);margin-left:8px;"></span>
+      </div>
+
+      <div class="file-controls">
+        <div class="control-group" title="Record live CAN/CAN-FD frames to a dump file in the workspace while viewing charts">
+          <span class="control-label">Record</span>
+          <button id="btnMainRecStart" class="btn btn-primary btn-sm" title="Start recording live frames to a new .candump or .asc file">Rec</button>
+          <button id="btnMainRecPause" class="btn btn-sm" disabled title="Temporarily pause or resume writing frames to the active dump file">Pause</button>
+          <button id="btnMainRecStop" class="btn btn-sm" disabled title="Finish recording, close the dump file, and add it to the Files tab">Stop</button>
+          <span id="mainRecCounter" style="font-family:var(--mono);font-size:11px;color:var(--text-dim);min-width:60px;" title="Recorded frame count">Idle</span>
+        </div>
+
+        <div class="control-group" title="Inject a timestamped marker comment into the dump file and draw a marker line on the chart">
+          <input id="mainMarkerLabel" type="text" placeholder="Marker label..." style="width:120px;" title="Optional description for the marker (e.g. Brake Pressed, HVAC 24C)" />
+          <button id="btnMainMarker" class="btn btn-sm" style="border-color:rgba(251,191,36,0.5);color:var(--amber);" title="Insert a timestamped marker into the dump file and chart">+ Marker</button>
+        </div>
+
+        <button id="btnExportDbc" class="btn btn-green btn-sm" title="Download the active DBC file including all edited messages, signals, bitfields, comments, and value tables">Export DBC</button>
+
+        <button id="btnShortcutMode" class="shortcut-switch" title="Toggle Global Keyboard Shortcut Mode ON/OFF. Keep OFF when typing into forms; turn ON while driving/analyzing to trigger Record, Play/Pause, and Marker shortcuts">
+          <span>Shortcuts: OFF</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Stream & View Bar -->
+    <div class="stream-bar">
+      <div class="tabs">
+        <button id="btnShowSidebar" class="btn btn-sm" style="display:none;" title="Show the left CAN ID &amp; Signal Explorer sidebar">&raquo; Show IDs</button>
+        <button class="tab-btn active" data-tab="live" title="Real-time or offline signal time-series chart, radial gauges, and bitfield views">Chart &amp; Gauges</button>
+        <button class="tab-btn" data-tab="files" title="Independently load CAN log files (.asc, .candump) and DBC files and inspect metadata">Files &amp; Metadata</button>
+        <button class="tab-btn" data-tab="adapter" title="Connect Elmue CANable 2.5 (SLCAN / Candlelight) or Virtual simulator, configure CAN/CAN-FD bitrates, and stream">Adapter Setup &amp; Live</button>
+        <button class="tab-btn" data-tab="discovery" title="Inspect all CAN IDs, decode E2E CRC-8/counters, edit multi-signal DBC frames, and create 1-bit flags or enums">DBC Editor &amp; Discovery</button>
+        <button class="tab-btn" data-tab="tools" title="Configurable Battery Cell Map and CAN Log Hardware Replay tool">Tools</button>
+      </div>
+
+      <div class="transport">
+        <div id="offlineTransportControls" style="display:flex;align-items:center;gap:8px;flex:1;">
+          <button id="btnPlayPause" class="btn btn-primary btn-sm">Play</button>
+          <button id="btnReset" class="btn btn-sm">Reset</button>
+
+          <div class="control-group" style="padding:2px 6px;">
+            <span class="control-label">Timebase</span>
+            <select id="speedPreset">
+              <option value="0.1">0.1x</option>
+              <option value="0.25">0.25x</option>
+              <option value="0.5">0.5x</option>
+              <option value="1" selected>1x (Real)</option>
+              <option value="2">2x</option>
+              <option value="5">5x</option>
+              <option value="10">10x</option>
+            </select>
+            <input id="customSpeed" type="number" step="0.1" min="0.05" max="100" value="1" style="width:52px;" title="Custom speed multiplier" />
+          </div>
+
+          <label style="display:flex;align-items:center;gap:4px;font-size:11px;color:var(--text-dim);cursor:pointer;">
+            <input type="checkbox" id="chkLoop" checked /> Loop
+          </label>
+
+          <input id="timelineSlider" class="timeline-slider" type="range" min="0" max="1" step="0.001" value="1" />
+        </div>
+
+        <div class="control-group" style="padding:2px 6px;">
+          <span class="control-label">Win</span>
+          <select id="windowSelect">
+            <option value="2">2s</option>
+            <option value="5" selected>5s</option>
+            <option value="10">10s</option>
+            <option value="30">30s</option>
+            <option value="60">60s</option>
+            <option value="full">Full</option>
+            <option value="custom">Custom...</option>
+          </select>
+          <input id="customWindowSec" type="number" step="1" min="0.5" max="86400" value="15" style="display:none;width:58px;" title="Custom window in seconds" />
+        </div>
+
+        <span id="timeReadout" class="mono-readout">0.000 / 0.000s</span>
+      </div>
+
+      <div style="display:flex;gap:6px;align-items:center;">
+        <div id="liveBadgePill" class="stats-pill" style="display:none;color:var(--green);border-color:rgba(52,211,153,0.4);">LIVE HW</div>
+        <div id="recBadgePill" class="stats-pill" style="display:none;color:var(--red);border-color:rgba(248,113,113,0.5);"><span class="rec-dot"></span> REC</div>
+        <div id="statusPill" class="stats-pill">No trace loaded</div>
+      </div>
+    </div>
+
+    <!-- Main Layout -->
+    <div id="mainLayout" class="main-layout">
+      <!-- Left Signal Explorer -->
+      <aside class="sidebar">
+        <div class="sidebar-head">
+          <div style="display:flex;gap:6px;align-items:center;">
+            <input type="text" id="sidebarSearch" placeholder="Search ID (0x429), message, or signal..." style="flex:1;min-width:0;" title="Filter left sidebar by CAN ID (hex or decimal), message name, or signal name" />
+            <button id="btnHideSidebar" class="btn btn-sm" title="Hide the left ID sidebar to give more horizontal space to charts and the DBC Editor">&laquo; Hide</button>
+          </div>
+          <div class="sidebar-filters">
+            <button class="filter-chip active" data-sidefilter="all" title="Show all CAN IDs from trace and DBC">All</button>
+            <button class="filter-chip" data-sidefilter="mapped" title="Show only CAN IDs defined in the active DBC">Mapped</button>
+            <button class="filter-chip" data-sidefilter="unknown" title="Show only unmapped CAN IDs not present in the active DBC">Unknown</button>
+            <button class="filter-chip" data-sidefilter="varying" title="Show only CAN IDs with changing payload bytes outside E2E CRC/counter">Varying</button>
+          </div>
+        </div>
+        <div id="sidebarList" class="msg-list"></div>
+      </aside>
+
+      <!-- Right Main Content -->
+      <main class="content-area">
+        <!-- Tab 1: Chart & Gauges -->
+        <section id="tab-live" class="view-pane active">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">
+                <span>Signal Time-Series Chart</span>
+                <span id="chartModeBadge" class="badge badge-info">Static / Full Trace</span>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <label style="display:flex;align-items:center;gap:5px;font-size:12px;color:var(--text-dim);cursor:pointer;">
+                  <input type="checkbox" id="chkNormalize" /> Normalize (0–100%)
+                </label>
+                <button id="btnClearChart" class="btn btn-sm">Clear Chart</button>
+              </div>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="mainChart"></canvas>
+              <div id="chartTooltip" class="chart-tooltip"></div>
+            </div>
+            <div id="chartLegend" class="legend-strip"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Live Gauges &amp; Bitfields</div>
+              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                <div class="control-group" style="padding:2px 6px;" title="Save or load Chart + Gauges + Bitfields + Battery Map layouts">
+                  <span class="control-label">Layout</span>
+                  <select id="layoutSelect" title="Select a saved chart &amp; gauge layout"></select>
+                  <button id="btnLoadLayout" class="btn btn-sm" title="Apply the selected layout to the charts and gauges">Load</button>
+                  <button id="btnSaveLayout" class="btn btn-primary btn-sm" title="Save the current chart signals, gauges, bitfields, and window settings as a named layout">Save</button>
+                  <button id="btnDeleteLayout" class="btn btn-sm" title="Delete the currently selected saved layout">&times;</button>
+                </div>
+                <button id="btnPresetGauges" class="btn btn-sm btn-primary" title="Populate standard Megane E-Tech gauges (SoC, SOH, Pack Voltage, 12V, TPMS, Cabin Temp, Parking Brake Bitfield)">Load EV Preset Gauges</button>
+                <button id="btnClearGauges" class="btn btn-sm" title="Remove all gauges and bitfield cards from this dashboard">Clear Gauges</button>
+              </div>
+            </div>
+            <div id="gaugesGrid" class="gauges-grid"></div>
+          </div>
+        </section>
+
+        <!-- Tab 2: Files & Metadata (Independent Log & DBC Load) -->
+        <section id="tab-files" class="view-pane">
+          <div class="adapter-grid">
+            <!-- Log File Loader & Metadata -->
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title">CAN Log / Trace File</div>
+                <button id="btnRefreshWorkspace" class="btn btn-sm">Refresh Workspace</button>
+              </div>
+
+              <div class="form-grid-2" style="margin-bottom:10px;">
+                <div class="field">
+                  <label>Workspace Log File (.asc, .candump, .log)</label>
+                  <select id="wsTraceSelect"></select>
+                </div>
+                <div class="field" style="justify-content:flex-end;">
+                  <div style="display:flex;gap:6px;">
+                    <button id="btnLoadLog" class="btn btn-primary btn-sm">Load Selected Log</button>
+                    <label class="btn btn-sm" title="Upload local .asc or candump log">
+                      Upload Log...
+                      <input type="file" id="uploadTrace" accept=".asc,.log,.trc,.candump,.txt" hidden />
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card-title" style="margin-bottom:6px;">Log File Metadata</div>
+              <div id="logMetaGrid" class="kv-grid">
+                <div style="color:var(--text-muted);grid-column:span 2;">Select or upload a CAN log file to inspect metadata.</div>
+              </div>
+            </div>
+
+            <!-- DBC File Loader & Metadata -->
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title">DBC Definition File</div>
+                <button id="btnExportDbcFilesTab" class="btn btn-green btn-sm">Export DBC (+Discovered)</button>
+              </div>
+
+              <div class="form-grid-2" style="margin-bottom:10px;">
+                <div class="field">
+                  <label>Workspace DBC File (.dbc)</label>
+                  <select id="wsDbcSelect"></select>
+                </div>
+                <div class="field" style="justify-content:flex-end;">
+                  <div style="display:flex;gap:6px;">
+                    <button id="btnLoadDbc" class="btn btn-primary btn-sm">Load Selected DBC</button>
+                    <label class="btn btn-sm" title="Upload local .dbc file">
+                      Upload DBC...
+                      <input type="file" id="uploadDbc" accept=".dbc" hidden />
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card-title" style="margin-bottom:6px;">DBC File Metadata</div>
+              <div id="dbcMetaGrid" class="kv-grid">
+                <div style="color:var(--text-muted);grid-column:span 2;">Select or upload a DBC file to inspect metadata.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Loaded DBC Messages Preview</div>
+            </div>
+            <div class="table-wrap" style="max-height:280px;">
+              <table class="can-table">
+                <thead>
+                  <tr>
+                    <th>CAN ID</th>
+                    <th>Name</th>
+                    <th>DLC</th>
+                    <th>TX Node</th>
+                    <th>Signals</th>
+                    <th>Comment</th>
+                  </tr>
+                </thead>
+                <tbody id="dbcPreviewBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tab 3: Adapter Setup & Live Streaming -->
+        <section id="tab-adapter" class="view-pane">
+          <div class="adapter-grid">
+            <!-- Connection & Firmware Status -->
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title">CANable 2.5 Adapter Connection</div>
+                <span id="adpConnBadge" class="badge badge-warn">Disconnected</span>
+              </div>
+
+              <div class="form-grid-2" style="margin-bottom:10px;">
+                <div class="field">
+                  <label>Protocol / Transport</label>
+                  <select id="adpTransport">
+                    <option value="slcan">Elmue SLCAN (Serial CDC - Win/Linux)</option>
+                    <option value="candlelight">Elmue Candlelight (USB WinUSB/libusb)</option>
+                    <option value="virtual">Virtual CANable 2.5 (CAN + CAN-FD Demo)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Port / USB Device</label>
+                  <select id="adpDeviceSelect"></select>
+                </div>
+              </div>
+
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+                <button id="btnScanAdapters" class="btn btn-sm">Scan Ports / USB</button>
+                <button id="btnConnectAdapter" class="btn btn-primary btn-sm">Connect &amp; Query Firmware</button>
+                <button id="btnDisconnectAdapter" class="btn btn-sm">Disconnect</button>
+                <button id="btnIdentifyLed" class="btn btn-sm" title="Blink RX/TX LEDs on CANable">Blink LEDs</button>
+              </div>
+
+              <div class="card-title" style="margin-bottom:6px;">Firmware &amp; Hardware Status</div>
+              <div id="adpFirmwareInfo" class="kv-grid">
+                <div style="color:var(--text-muted);grid-column:span 2;">Connect an adapter (or Virtual Demo) to read ElmüSoft firmware status, MCU clock, capabilities, and hardware limits.</div>
+              </div>
+            </div>
+
+            <!-- CAN & CAN-FD Bitrate + Stream + Recording -->
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title">CAN / CAN-FD Setup &amp; Live Stream</div>
+                <span id="adpStreamBadge" class="badge badge-info">Bus Closed</span>
+              </div>
+
+              <div class="form-grid-3" style="margin-bottom:10px;">
+                <div class="field">
+                  <label>Nominal Bitrate</label>
+                  <select id="cfgNomBaud">
+                    <option value="125000">125 kbit/s</option>
+                    <option value="250000">250 kbit/s</option>
+                    <option value="500000" selected>500 kbit/s</option>
+                    <option value="800000">800 kbit/s</option>
+                    <option value="1000000">1 Mbit/s</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Nom Sample Pt (%)</label>
+                  <select id="cfgNomSample">
+                    <option value="75" selected>75.0%</option>
+                    <option value="80">80.0%</option>
+                    <option value="87.5">87.5%</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Bus Mode</label>
+                  <select id="cfgBusMode">
+                    <option value="normal" selected>Normal</option>
+                    <option value="silent">Silent (Listen-Only)</option>
+                    <option value="internal_loopback">Internal Loopback</option>
+                    <option value="external_loopback">External Loopback</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-grid-3" style="margin-bottom:10px;">
+                <div class="field">
+                  <label>CAN-FD Mode</label>
+                  <label style="display:flex;align-items:center;gap:6px;padding:5px 0;font-size:12px;">
+                    <input type="checkbox" id="cfgEnableFd" checked /> Enable CAN-FD (64B)
+                  </label>
+                </div>
+                <div class="field">
+                  <label>FD Data Bitrate</label>
+                  <select id="cfgDataBaud">
+                    <option value="500000">500 kbit/s</option>
+                    <option value="1000000">1 Mbit/s</option>
+                    <option value="2000000" selected>2 Mbit/s</option>
+                    <option value="4000000">4 Mbit/s</option>
+                    <option value="5000000">5 Mbit/s</option>
+                    <option value="8000000">8 Mbit/s</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>FD Sample Pt (%)</label>
+                  <select id="cfgDataSample">
+                    <option value="60">60.0%</option>
+                    <option value="75" selected>75.0%</option>
+                  </select>
+                </div>
+              </div>
+
+              <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:10px;font-size:12px;color:var(--text-dim);">
+                <label style="display:flex;align-items:center;gap:5px;"><input type="checkbox" id="cfgRetransmit" checked /> Auto Retransmit</label>
+                <label style="display:flex;align-items:center;gap:5px;"><input type="checkbox" id="cfgAutoRecover" checked /> Auto Bus-Off Recover</label>
+                <label style="display:flex;align-items:center;gap:5px;"><input type="checkbox" id="cfgTermination" /> 120Ω Termination</label>
+              </div>
+
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+                <button id="btnStartLive" class="btn btn-green">Start Live Stream</button>
+                <button id="btnStopLive" class="btn">Stop Bus</button>
+                <button id="btnRecoverBus" class="btn btn-sm">Recover Bus-Off</button>
+              </div>
+
+              <div id="adpTimingReadout" style="font-family:var(--mono);font-size:11px;color:var(--accent);margin-bottom:10px;"></div>
+
+              <!-- Live Dump Recorder Settings -->
+              <div style="border-top:1px solid var(--border);padding-top:10px;margin-top:6px;">
+                <div class="card-title" style="margin-bottom:6px;">
+                  <span>Dump Recording Settings</span>
+                  <span id="recStatusBadge" class="badge badge-info">Idle</span>
+                </div>
+                <div class="form-grid-3" style="margin-bottom:8px;">
+                  <div class="field">
+                    <label>Dump Format</label>
+                    <select id="recFormat">
+                      <option value="candump" selected>candump (.candump, Classic+FD)</option>
+                      <option value="asc">Vector ASCII (.asc, Classic+FD)</option>
+                    </select>
+                  </div>
+                  <div class="field" style="grid-column:span 2;">
+                    <label>File Name (saved in workspace folder)</label>
+                    <input type="text" id="recFileName" placeholder="auto e.g. live_2026-12-08.candump" />
+                  </div>
+                </div>
+                <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                  <button id="btnRecStart" class="btn btn-primary btn-sm">Start Recording</button>
+                  <button id="btnRecPause" class="btn btn-sm" disabled>Pause</button>
+                  <button id="btnRecStop" class="btn btn-sm" disabled>Stop &amp; Save</button>
+                  <span id="recStatsText" style="font-family:var(--mono);font-size:11px;color:var(--text-dim);">0 frames | 0 B</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Live Bus Diagnostics -->
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title">Bus Health &amp; Live Counters</div>
+                <span id="busHealthBadge" class="badge badge-info">Stopped</span>
+              </div>
+              <div class="kv-grid" style="margin-bottom:8px;">
+                <div class="kv-item"><span class="kv-k">Rx Frames</span><span id="statRxCount" class="kv-v">0</span></div>
+                <div class="kv-item"><span class="kv-k">CAN-FD Frames</span><span id="statFdCount" class="kv-v">0</span></div>
+                <div class="kv-item"><span class="kv-k">Tx Frames</span><span id="statTxCount" class="kv-v">0</span></div>
+                <div class="kv-item"><span class="kv-k">RX / TX Errors</span><span id="statErrCounts" class="kv-v">0 / 0</span></div>
+              </div>
+              <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-dim);">
+                <span>Firmware Bus Load</span>
+                <span id="statBusloadText" style="font-family:var(--mono);color:var(--text);">0%</span>
+              </div>
+              <div class="busload-track"><div id="statBusloadBar" class="busload-fill"></div></div>
+              <div id="adpLogBox" class="code-box" style="margin-top:10px;height:120px;overflow-y:auto;">Ready.</div>
+            </div>
+
+            <!-- Send Test Classic / CAN-FD Frame -->
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title">Transmit Frame (Classic CAN / CAN-FD)</div>
+              </div>
+              <div class="form-grid-3" style="margin-bottom:8px;">
+                <div class="field">
+                  <label>CAN ID (Hex)</label>
+                  <input type="text" id="txCanId" value="7E0" />
+                </div>
+                <div class="field">
+                  <label>Flags</label>
+                  <div style="display:flex;gap:8px;padding:4px 0;font-size:11px;">
+                    <label><input type="checkbox" id="txExt" /> 29b</label>
+                    <label><input type="checkbox" id="txFdf" /> FDF</label>
+                    <label><input type="checkbox" id="txBrs" /> BRS</label>
+                    <label><input type="checkbox" id="txRtr" /> RTR</label>
+                  </div>
+                </div>
+                <div class="field" style="justify-content:flex-end;">
+                  <button id="btnSendTx" class="btn btn-primary btn-sm">Send Frame</button>
+                </div>
+              </div>
+              <div class="field">
+                <label>Payload Hex (0–8B Classic, up to 64B CAN-FD — auto-padded to valid FD DLC)</label>
+                <input type="text" id="txDataHex" value="02 10 01 00 00 00 00 00" style="font-family:var(--mono);" />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tab 4: Full-Fledged DBC Editor & E2E Discovery Workbench -->
+        <section id="tab-discovery" class="view-pane">
+          <div class="discovery-split">
+            <!-- Left: CAN ID Inspector -->
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title">CAN ID Inspector &amp; Auto-E2E</div>
+                <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                  <select id="discFilter" title="Filter which CAN IDs appear in the inspector table">
+                    <option value="all" selected>All IDs (Mapped + Unmapped)</option>
+                    <option value="mapped">Mapped in DBC</option>
+                    <option value="unmapped">Unmapped Only</option>
+                    <option value="varying_data">Non-E2E Varying</option>
+                    <option value="e2e">E2E Detected</option>
+                    <option value="nonzero">Non-Zero Payloads</option>
+                  </select>
+                  <input type="text" id="discSearch" placeholder="Filter ID, name, ASCII..." style="width:140px;" title="Search by hex CAN ID, DBC message name, payload hex, or printable ASCII" />
+                  <button id="btnAddCustomId" class="btn btn-sm" title="Create a new DBC message definition for a custom CAN ID (even if not in the current trace)">+ New ID</button>
+                </div>
+              </div>
+              <div class="table-wrap" style="max-height:700px;">
+                <table class="can-table">
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Message</th>
+                      <th>Hz</th>
+                      <th>DLC</th>
+                      <th>Payload (<span style="color:var(--amber)">CRC</span> <span style="color:var(--accent)">CTR</span> <span style="color:var(--green)">VARY</span>)</th>
+                      <th>Sigs / E2E</th>
+                    </tr>
+                  </thead>
+                  <tbody id="discTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Right: Full Message, Multi-Signal & Bitfield Editor -->
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title">
+                  <span>DBC Editor:</span>
+                  <span id="pgTitle" class="badge badge-info">Select a CAN ID</span>
+                </div>
+                <div style="display:flex;gap:6px;align-items:center;">
+                  <span id="pgE2eBadge"></span>
+                  <button id="btnSaveDbcToFile" class="btn btn-green btn-sm" title="Write all DBC edits (messages, signals, comments, VAL_ enums) to a .dbc file in your workspace folder">Save DBC File</button>
+                </div>
+              </div>
+
+              <div id="pgE2eDetail" style="font-size:11px;color:var(--text-dim);margin-bottom:8px;"></div>
+
+              <!-- Message Header Editor -->
+              <div class="playground-form" style="margin-bottom:8px;">
+                <div class="field">
+                  <label>Message Name</label>
+                  <input type="text" id="edMsgName" value="XCB_Msg" title="DBC message identifier (BO_ name, no spaces)" />
+                </div>
+                <div class="field">
+                  <label>DLC (Bytes)</label>
+                  <input type="number" id="edMsgDlc" min="0" max="64" value="8" title="Payload byte length (0-8 for Classic CAN, up to 64 for CAN-FD)" />
+                </div>
+                <div class="field">
+                  <label>TX Node</label>
+                  <input type="text" id="edMsgTx" value="Vector__XXX" title="Transmitting ECU node name (must match BU_ or Vector__XXX)" />
+                </div>
+                <div class="field" style="justify-content:flex-end;">
+                  <button id="btnSaveMsg" class="btn btn-primary btn-sm" title="Create or update this CAN ID's message name, DLC, TX node, and comment in the active DBC">Update Message</button>
+                </div>
+              </div>
+              <div class="field" style="margin-bottom:8px;">
+                <label>Message Comment (CM_ BO_)</label>
+                <input type="text" id="edMsgComment" placeholder="Message description..." title="Optional documentation comment stored as CM_ BO_ in the DBC" />
+              </div>
+
+              <!-- Multi-Signal List for this Frame -->
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;gap:6px;flex-wrap:wrap;">
+                <span style="font-size:11px;font-weight:700;color:var(--text);" title="All signals currently defined for this CAN ID; click a row to edit its bits, scaling, or enums">Signals in Frame</span>
+                <div style="display:flex;gap:4px;align-items:center;">
+                  <button id="btnNewSignal" class="btn btn-sm" title="Clear the signal editor below to define a brand-new signal on this CAN frame">+ New Signal</button>
+                  <select id="splitByteIdx" style="padding:2px 4px;font-size:11px;" title="Select which byte (0..DLC-1) to split into 8 individual 1-bit binary flags"></select>
+                  <button id="btnSplitFlags" class="btn btn-sm" title="Automatically generate eight 1-bit binary signals (with 0=Off / 1=On enums) for every bit in the selected byte">Byte &rarr; 1b Flags</button>
+                </div>
+              </div>
+              <div id="msgSignalsList" class="sig-editor-list"></div>
+
+              <!-- Color-Coded Multi-Signal Bit Matrix -->
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                <span style="font-size:11px;color:var(--text-dim);">Click bit = Start | Shift+Click = Span | Alt+Click = Instant 1-bit Flag:</span>
+                <span id="pgAscii" style="font-family:var(--mono);font-size:11px;color:var(--purple);"></span>
+              </div>
+              <div id="bitMatrix" class="bit-matrix"></div>
+              <div id="pgOverlapWarn" style="font-size:11px;color:var(--amber);margin-bottom:6px;display:none;"></div>
+
+              <!-- Signal & Bitfield Editor Form -->
+              <div class="playground-form">
+                <div class="field">
+                  <label>Signal Name</label>
+                  <input type="text" id="pgName" value="ExpSignal" title="Signal identifier (SG_ name, no spaces)" />
+                </div>
+                <div class="field">
+                  <label>Start Bit</label>
+                  <input type="number" id="pgStart" min="0" max="511" value="7" title="DBC start bit (0-511): MSB bit for Motorola (@0), LSB bit for Intel (@1)" />
+                </div>
+                <div class="field">
+                  <label>Length (bits)</label>
+                  <input type="number" id="pgLen" min="1" max="53" value="8" title="Signal bit width (1 for binary flag, 2-53 for multi-bit integer/value)" />
+                </div>
+                <div class="field">
+                  <label>Endianness</label>
+                  <select id="pgEndian" title="Byte ordering: Motorola (@0) big-endian (Renault/Nissan standard) or Intel (@1) little-endian">
+                    <option value="big" selected>Motorola (@0 BE)</option>
+                    <option value="little">Intel (@1 LE)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Signed</label>
+                  <select id="pgSigned" title="Unsigned (+) or two's complement Signed (-) integer">
+                    <option value="false" selected>Unsigned (+)</option>
+                    <option value="true">Signed (-)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Scale</label>
+                  <input type="number" id="pgScale" step="any" value="1" title="Physical multiplier: physical = raw * scale + offset" />
+                </div>
+                <div class="field">
+                  <label>Offset</label>
+                  <input type="number" id="pgOffset" step="any" value="0" title="Physical offset: physical = raw * scale + offset (e.g. -40 for temperatures)" />
+                </div>
+                <div class="field">
+                  <label>Unit</label>
+                  <input type="text" id="pgUnit" value="" placeholder="V, degC, km..." title="Engineering unit string stored in DBC (e.g. V, %, degC, km/h, bar)" />
+                </div>
+                <div class="field">
+                  <label>Min</label>
+                  <input type="number" id="pgMin" step="any" value="0" title="Minimum physical range [Min|Max] stored in DBC" />
+                </div>
+                <div class="field">
+                  <label>Max</label>
+                  <input type="number" id="pgMax" step="any" value="255" title="Maximum physical range [Min|Max] stored in DBC" />
+                </div>
+                <div class="field">
+                  <label>Receivers</label>
+                  <input type="text" id="pgRx" value="MMI" title="Receiving ECU node(s) in DBC (comma-separated or Vector__XXX)" />
+                </div>
+                <div class="field" style="justify-content:flex-end;">
+                  <button id="btnAutoMinMax" class="btn btn-sm" title="Automatically calculate theoretical [Min|Max] from bit length, signedness, scale, and offset">Auto Min/Max</button>
+                </div>
+              </div>
+              <div class="field" style="margin-bottom:6px;">
+                <label>Signal Comment (CM_ SG_)</label>
+                <input type="text" id="pgSigComment" placeholder="Optional signal description..." title="Optional documentation comment stored as CM_ SG_ in the DBC" />
+              </div>
+
+              <!-- Binary Bitfield Strip (shown for <=16-bit signals) -->
+              <div id="pgBitStripWrap" style="display:none;margin-bottom:6px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <span style="font-size:10px;font-weight:700;color:var(--text-dim);text-transform:uppercase;">Binary Bitfield Breakdown (Latest Frame)</span>
+                  <button id="btnPresetBoolVal" class="btn btn-sm" title="Fill the Value Table below with standard binary labels: 0='Off', 1='On'">Preset: 0=Off / 1=On</button>
+                </div>
+                <div id="pgBitStrip" class="bit-strip"></div>
+              </div>
+
+              <!-- Value Table (VAL_) Editor -->
+              <div class="val-table-box">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                  <span style="font-size:10px;font-weight:700;color:var(--text-dim);text-transform:uppercase;">Value Table / Enum (VAL_)</span>
+                  <button id="btnAddValEntry" class="btn btn-sm" title="Add a new raw-integer-to-label enum mapping (stored as VAL_ in DBC)">+ Add Enum</button>
+                </div>
+                <div id="valTableRows"></div>
+              </div>
+
+              <div id="pgStats" style="font-family:var(--mono);font-size:11px;color:var(--text);margin-bottom:4px;"></div>
+              <div class="sparkline-box"><canvas id="pgSparkline"></canvas></div>
+
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0;">
+                <button id="pgSaveBtn" class="btn btn-green btn-sm" title="Save or update this signal (and its VAL_ enums and comment) on the selected CAN frame in memory">Save / Update Signal</button>
+                <button id="pgQuickFlagBtn" class="btn btn-sm" title="Create a 1-bit binary signal (0=Off, 1=On) at the currently selected Start Bit">+ Add 1-bit Flag Here</button>
+                <button id="pgPlotBtn" class="btn btn-primary btn-sm" title="Add this signal to the time-series Chart on the Chart &amp; Gauges tab">Plot on Graph</button>
+                <button id="pgGaugeBtn" class="btn btn-sm" title="Add this signal as a radial Arc Gauge on the Chart &amp; Gauges tab">Add as Gauge</button>
+                <button id="pgBitfieldGaugeBtn" class="btn btn-sm" title="Add this signal as a Bitfield Card (showing all bits + enum labels) in the Gauges section">Add as Bitfield</button>
+              </div>
+
+              <div class="code-box" id="pgDbcSnippet" style="max-height:130px;overflow-y:auto;"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tab 5: Tools (Configurable Battery Map & Hardware Log Replay) -->
+        <section id="tab-tools" class="view-pane">
+          <div class="subtool-bar">
+            <button class="btn btn-primary btn-sm subtool-btn active" data-subtool="battery" title="View and configure the HV Battery Cell Voltage Map">Battery Cell Map</button>
+            <button class="btn btn-sm subtool-btn" data-subtool="replay" title="Replay a saved CAN/CAN-FD log file onto the physical CAN adapter">CAN Log Replay</button>
+            <button class="btn btn-sm subtool-btn" data-subtool="shortcuts" title="Configure global keyboard shortcuts for Record, Play/Pause, and 10 quick Marker messages">Keyboard Shortcuts</button>
+          </div>
+
+          <!-- Sub-Tool 1: Configurable Battery Cell Map -->
+          <div id="subtool-battery" class="subtool-pane active">
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title">Battery Cell Map Configuration</div>
+                <button id="btnApplyBatConfig" class="btn btn-primary btn-sm" title="Apply battery cell mapping and re-render the cell voltage heatmap">Apply Configuration</button>
+              </div>
+              <div class="playground-form">
+                <div class="field">
+                  <label>Cell Source</label>
+                  <select id="batSourceMode" title="Choose how cell voltages are extracted: DBC signals matching a pattern, XCB default 96-cell frames, or sequential CAN IDs">
+                    <option value="dbc_pattern" selected>DBC Signal Pattern</option>
+                    <option value="xcb_default">XCB 96-Cell Preset (0x5F7..0x5A1 + 0x5E0)</option>
+                    <option value="sequential">Sequential CAN Frames</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Number of Cells</label>
+                  <input type="number" id="batCellCount" min="1" max="256" value="96" title="Total number of battery cells to display (1–256)" />
+                </div>
+                <div class="field">
+                  <label>DBC Signal Pattern</label>
+                  <input type="text" id="batDbcPattern" value="Cell_" title="Substring or regex matching cell voltage signal names in the active DBC (e.g. Cell_)" />
+                </div>
+                <div class="field">
+                  <label>Start CAN ID (Seq)</label>
+                  <input type="text" id="batSeqStartId" value="0x5F7" title="Starting CAN ID in hex when using Sequential CAN Frames mode" />
+                </div>
+                <div class="field">
+                  <label>Cells / Frame (Seq)</label>
+                  <input type="number" id="batSeqPerFrame" min="1" max="32" value="5" title="Number of cell values packed into each sequential CAN frame" />
+                </div>
+                <div class="field">
+                  <label>Bits / Cell (Seq)</label>
+                  <input type="number" id="batSeqBits" min="8" max="16" value="12" title="Bit width per cell in Sequential mode (e.g. 12 or 16)" />
+                </div>
+                <div class="field">
+                  <label>Scale (Seq)</label>
+                  <input type="number" id="batSeqScale" step="any" value="0.001" title="Voltage scale factor in Sequential mode (e.g. 0.001 V/bit)" />
+                </div>
+                <div class="field">
+                  <label>Offset (Seq)</label>
+                  <input type="number" id="batSeqOffset" step="any" value="2.0" title="Voltage offset in Sequential mode (e.g. 2.0 V)" />
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title">HV Battery Cell Voltage Map</div>
+                <div id="cellPackStats" class="stats-pill">Waiting for cell frames...</div>
+              </div>
+              <div id="cellsGrid" class="cells-grid"></div>
+            </div>
+          </div>
+
+          <!-- Sub-Tool 2: CAN Log Replay Through Connected Adapter -->
+          <div id="subtool-replay" class="subtool-pane">
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title">Replay Log Through CAN Interface</div>
+                <span id="repStatusBadge" class="badge badge-info">Idle</span>
+              </div>
+              <p style="font-size:12px;color:var(--text-dim);margin:0 0 10px;">
+                Transmits frames from a saved workspace log file (Classic CAN &amp; CAN-FD) out onto the currently open CAN adapter (requires Normal or Loopback bus mode, not Silent).
+              </p>
+
+              <div class="playground-form">
+                <div class="field" style="grid-column:span 2;">
+                  <label>Workspace Log File to Replay</label>
+                  <select id="repTraceSelect" title="Choose a saved .asc or .candump log file from the workspace folder"></select>
+                </div>
+                <div class="field">
+                  <label>Replay Speed</label>
+                  <select id="repSpeed" title="Playback speed multiplier relative to original frame timestamps">
+                    <option value="0.25">0.25x</option>
+                    <option value="0.5">0.5x</option>
+                    <option value="1" selected>1x (Real-Time)</option>
+                    <option value="2">2x</option>
+                    <option value="5">5x</option>
+                    <option value="10">10x</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Loop Replay</label>
+                  <label style="display:flex;align-items:center;gap:6px;padding:5px 0;font-size:12px;">
+                    <input type="checkbox" id="repLoop" title="Continuously repeat the log until stopped" /> Repeat Loop
+                  </label>
+                </div>
+              </div>
+
+              <div class="field" style="margin-bottom:10px;">
+                <label>Optional CAN ID Filter (comma-separated hex IDs, leave blank to replay all IDs)</label>
+                <input type="text" id="repFilterIds" placeholder="e.g. 0x429, 0x6C9, 0x28A" title="If specified, only frames with these CAN IDs will be transmitted onto the bus" />
+              </div>
+
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;">
+                <button id="btnRepStart" class="btn btn-green btn-sm" title="Start transmitting frames from the selected log onto the connected CAN adapter">Start Replay</button>
+                <button id="btnRepPause" class="btn btn-sm" disabled title="Pause or resume log replay">Pause</button>
+                <button id="btnRepStop" class="btn btn-sm" disabled title="Abort log replay immediately">Stop Replay</button>
+                <span id="repStatusText" style="font-family:var(--mono);font-size:11px;color:var(--text-dim);">Ready</span>
+              </div>
+
+              <div class="busload-track"><div id="repProgressBar" class="busload-fill" style="background:var(--accent);"></div></div>
+            </div>
+          </div>
+
+          <!-- Sub-Tool 3: Keyboard Shortcut Editor -->
+          <div id="subtool-shortcuts" class="subtool-pane">
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title">Keyboard Shortcut Editor</div>
+                <div style="display:flex;gap:6px;align-items:center;">
+                  <button id="btnSaveShortcuts" class="btn btn-green btn-sm" title="Save all shortcut keys and marker messages to xcb-shortcuts.json">Save Shortcuts</button>
+                  <button id="btnResetShortcuts" class="btn btn-sm" title="Restore default shortcuts (0-9 markers, R record, P pause, Space play/pause)">Reset Defaults</button>
+                </div>
+              </div>
+              <p style="font-size:12px;color:var(--text-dim);margin:0 0 10px;">
+                Shortcuts only fire when <strong>Shortcuts: ON</strong> is enabled in the top-right corner (and never while focus is inside a text box). Click a key button and press any key (e.g. <code>1</code>, <code>Space</code>, <code>r</code>, <code>F9</code>, or <code>Ctrl+1</code>) to rebind, or press <code>Escape</code> to cancel.
+              </p>
+              <div class="table-wrap" style="max-height:560px;">
+                <table class="can-table">
+                  <thead>
+                    <tr>
+                      <th>Action</th>
+                      <th>Shortcut Key</th>
+                      <th>Marker Message / Description</th>
+                      <th>Clear</th>
+                    </tr>
+                  </thead>
+                  <tbody id="shortcutsTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,99 @@
+{
+  "Megane EV Layout": {
+    "chartSignals": [
+      {
+        "canId": 1737,
+        "sigName": "HV_PackVoltage",
+        "color": "#38bdf8"
+      },
+      {
+        "canId": 1443,
+        "sigName": "VehicleRange_km",
+        "color": "#34d399"
+      },
+      {
+        "canId": 1339,
+        "sigName": "WakeUptimeSeconds",
+        "color": "#fbbf24"
+      },
+      {
+        "canId": 1527,
+        "sigName": "Cell_01_V",
+        "color": "#c084fc"
+      }
+    ],
+    "gauges": [
+      {
+        "canId": 1065,
+        "sigName": "HV_SoC",
+        "color": "#fbbf24",
+        "min": 0,
+        "max": 100,
+        "viewMode": "arc"
+      },
+      {
+        "canId": 1755,
+        "sigName": "HV_BatterySOH",
+        "color": "#c084fc",
+        "min": 0,
+        "max": 100,
+        "viewMode": "arc"
+      },
+      {
+        "canId": 1737,
+        "sigName": "HV_PackVoltage",
+        "color": "#f87171",
+        "min": 280,
+        "max": 420,
+        "viewMode": "arc"
+      },
+      {
+        "canId": 1107,
+        "sigName": "BatteryVoltage_12V",
+        "color": "#fb7185",
+        "min": 10,
+        "max": 15,
+        "viewMode": "arc"
+      },
+      {
+        "canId": 1466,
+        "sigName": "TirePressure_FL",
+        "color": "#22d3ee",
+        "min": 0,
+        "max": 3.5,
+        "viewMode": "arc"
+      },
+      {
+        "canId": 1474,
+        "sigName": "CabinTempCurrent",
+        "color": "#a3e635",
+        "min": -10,
+        "max": 40,
+        "viewMode": "arc"
+      },
+      {
+        "canId": 1105,
+        "sigName": "ParkingBrakeStatus",
+        "color": "#f97316",
+        "min": 0,
+        "max": 3,
+        "viewMode": "bitfield"
+      }
+    ],
+    "chartOptions": {
+      "normalized": false,
+      "windowSec": "5",
+      "customWindowSec": 15
+    },
+    "batteryConfig": {
+      "sourceMode": "dbc_pattern",
+      "cellCount": 96,
+      "dbcPattern": "Cell_",
+      "seqStartId": 1527,
+      "seqPerFrame": 5,
+      "seqBits": 12,
+      "seqScale": 0.001,
+      "seqOffset": 2
+    }
+  }
+}
