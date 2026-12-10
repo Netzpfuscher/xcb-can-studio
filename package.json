@@ -4,7 +4,8 @@
   "description": "Modern Node.js CAN trace visualizer, live stream simulator, E2E decoder, and bit-field discovery studio for Megane E-Tech (XCB)",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --test --test-concurrency=1 test/*.test.js"
   },
   "engines": {
     "node": ">=18.0.0"

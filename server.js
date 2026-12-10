@@ -4,6 +4,7 @@
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
+const zlib = require("zlib");
 const { URL } = require("url");
 
 const { SlcanAdapter, scanSerialPorts } = require("./lib/slcanAdapter");
@@ -12,6 +13,8 @@ const { VirtualAdapter } = require("./lib/virtualAdapter");
 const { DumpRecorder } = require("./lib/recorder");
 const { LogReplayer } = require("./lib/replayer");
 const { ObdInterface } = require("./lib/obd/obdInterface");
+const { Ddt4allService, Ddt4allError } = require("./lib/ddt4all/service");
+const { createVirtualEcus } = require("./lib/ddt4all/virtualEcus");
 
 const PUBLIC_DIR = path.join(__dirname, "public");
 const WORKSPACE_DIR = path.resolve(__dirname, "..");
@@ -32,6 +35,32 @@ const ALLOWED_EXTS = new Set([".asc", ".log", ".trc", ".candump", ".dbc"]);
 // Global active adapter, recorder, replayer, OBD interface & SSE clients
 let activeAdapter = null;
 let activeObd = null;
+let activeBusConfig = null;
+let virtualEcus = [];
+const ddt4all = new Ddt4allService({
+  getAdapter: () => activeAdapter,
+  getObd: () => activeObd,
+  zipPath: path.join(__dirname, "ecu_def", "ecu.zip"),
+});
+function destroyVirtualEcus() {
+  for (const ecu of virtualEcus) {
+    try {
+      ecu.destroy();
+    } catch {}
+  }
+  virtualEcus = [];
+}
+
+function getVirtualEcusInfo() {
+  return virtualEcus.map((ecu) => {
+    try {
+      return ecu.getInfo();
+    } catch {
+      return null;
+    }
+  }).filter(Boolean);
+}
+
 const recorder = new DumpRecorder(WORKSPACE_DIR);
 const replayer = new LogReplayer(WORKSPACE_DIR);
 const sseClients = new Set();
@@ -41,7 +70,7 @@ let frameStats = { rxTotal: 0, fdTotal: 0, txTotal: 0 };
 replayer.on("status", (st) => broadcastSse("replay", st));
 replayer.on("log", (log) => broadcastSse("log", log));
 
-setInterval(() => {
+const frameFlushTimer = setInterval(() => {
   if (frameBatch.length === 0 || sseClients.size === 0) {
     frameBatch = [];
     return;
@@ -54,6 +83,8 @@ setInterval(() => {
     } catch {}
   }
 }, 20);
+// Keep tests and short-lived CLI imports from hanging on this timer.
+frameFlushTimer.unref?.();
 
 function broadcastSse(event, data) {
   if (sseClients.size === 0) return;
@@ -115,6 +146,28 @@ function sendJson(res, status, data) {
   res.end(body);
 }
 
+function sendJsonMaybeGzip(req, res, status, data) {
+  const body = JSON.stringify(data);
+  const acceptsGzip = /\bgzip\b/.test(String(req.headers["accept-encoding"] || ""));
+  if (acceptsGzip && body.length > 1024) {
+    const compressed = zlib.gzipSync(body);
+    res.writeHead(status, {
+      "Content-Type": "application/json; charset=utf-8",
+      "Content-Encoding": "gzip",
+      "Content-Length": compressed.length,
+      "Cache-Control": "no-store",
+    });
+    res.end(compressed);
+    return;
+  }
+  res.writeHead(status, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Content-Length": Buffer.byteLength(body),
+    "Cache-Control": "no-store",
+  });
+  res.end(body);
+}
+
 function listWorkspaceFiles() {
   const entries = fs.readdirSync(WORKSPACE_DIR, { withFileTypes: true });
   const traces = [];
@@ -140,6 +193,9 @@ function getAdapterSnapshot() {
     transport: activeAdapter?.transport || null,
     info: activeAdapter?.info || null,
     busStatus: activeAdapter?.busStatus || { state: "Stopped", busLoadPct: 0, rxErr: 0, txErr: 0, lastError: "" },
+    fdEnabled: Boolean(activeAdapter?.enableFd),
+    busConfig: activeBusConfig,
+    virtualEcus: getVirtualEcusInfo(),
     stats: frameStats,
     recorder: recorder.getStatus(),
     replay: replayer.getStatus(),
@@ -238,8 +294,8 @@ function createServer() {
           {
             id: "virtual:0",
             path: "virtual://xcb-canfd",
-            label: "Virtual CANable 2.5 (Classic + CAN-FD Simulator)",
-            detail: "160 MHz STM32G431 Sim | Generates Classic + 64B CAN-FD",
+            label: "Virtual CANable 2.5 (Classic + CAN-FD + Virtual ECUs)",
+            detail: "160 MHz STM32G431 Sim | Classic + 64B CAN-FD | DDT4all ECUs: BCM, ESC, BMS, Camera, Audio, HVAC + OBD-II ECM",
           },
         ];
         return sendJson(res, 200, {
@@ -256,6 +312,9 @@ function createServer() {
 
       if (req.method === "POST" && pathname === "/api/adapter/connect") {
         const body = await readJsonBody(req);
+        ddt4all.reset();
+        destroyVirtualEcus();
+        activeBusConfig = null;
         if (activeObd) {
           activeObd.destroy();
           activeObd = null;
@@ -277,12 +336,29 @@ function createServer() {
         const info = await adapter.connect(body.target);
         activeAdapter = adapter;
         activeObd = new ObdInterface(adapter, { fdf: Boolean(info?.supportsFd), txDl: info?.supportsFd ? 64 : 8 });
+        if (transport === "virtual") {
+          try {
+            virtualEcus = createVirtualEcus(adapter, {
+              catalog: ddt4all.getCatalog(),
+              logger: (message) => {
+                console.log(message);
+                broadcastSse("log", { level: "info", message });
+              },
+            });
+          } catch (err) {
+            virtualEcus = [];
+            console.error(`Cannot create virtual ECUs: ${err.message}`);
+          }
+        }
         const snap = getAdapterSnapshot();
         broadcastSse("snapshot", snap);
         return sendJson(res, 200, { ok: true, info, snapshot: snap });
       }
 
       if (req.method === "POST" && pathname === "/api/adapter/disconnect") {
+        ddt4all.reset();
+        destroyVirtualEcus();
+        activeBusConfig = null;
         replayer.stop();
         if (recorder.active) recorder.stop();
         if (activeObd) {
@@ -301,8 +377,15 @@ function createServer() {
       if (req.method === "POST" && pathname === "/api/adapter/start") {
         if (!activeAdapter?.connected) return sendJson(res, 400, { error: "No adapter connected" });
         const body = await readJsonBody(req);
+        ddt4all.reset();
         frameStats = { rxTotal: 0, fdTotal: 0, txTotal: 0 };
         const timings = await activeAdapter.configureAndStart(body);
+        activeBusConfig = {
+          nominalBitrate: Number(body.nominalBitrate) || 500000,
+          enableFd: Boolean(body.enableFd),
+          dataBitrate: body.enableFd ? Number(body.dataBitrate) || 2000000 : null,
+          mode: body.mode || "normal",
+        };
         const snap = getAdapterSnapshot();
         broadcastSse("snapshot", snap);
         return sendJson(res, 200, { ok: true, timings, snapshot: snap });
@@ -310,6 +393,7 @@ function createServer() {
 
       if (req.method === "POST" && pathname === "/api/adapter/stop") {
         if (!activeAdapter?.connected) return sendJson(res, 400, { error: "No adapter connected" });
+        ddt4all.reset();
         replayer.stop();
         await activeAdapter.stop();
         const snap = getAdapterSnapshot();
@@ -521,6 +605,126 @@ function createServer() {
         }
       }
 
+      // --- DDT4all ECU database & diagnostic layout interface ---
+      if (pathname.startsWith("/api/ddt4all/")) {
+        try {
+          const catalog = ddt4all.getCatalog();
+
+          if (req.method === "GET" && pathname === "/api/ddt4all/status") {
+            return sendJsonMaybeGzip(req, res, 200, {
+              ...ddt4all.status(),
+              adapter: {
+                connected: Boolean(activeAdapter?.connected),
+                streaming: Boolean(activeAdapter?.streaming),
+                fdEnabled: Boolean(activeAdapter?.enableFd),
+                busConfig: activeBusConfig,
+                virtualEcus: getVirtualEcusInfo(),
+              },
+            });
+          }
+
+          if (req.method === "GET" && pathname === "/api/ddt4all/cars") {
+            return sendJsonMaybeGzip(req, res, 200, { cars: catalog.listCars() });
+          }
+
+          if (req.method === "GET" && pathname === "/api/ddt4all/ecus") {
+            const car = reqUrl.searchParams.get("car") || "";
+            return sendJsonMaybeGzip(req, res, 200, { car, ecus: catalog.listEcus(car) });
+          }
+
+          if (req.method === "GET" && pathname === "/api/ddt4all/scan-targets") {
+            const car = reqUrl.searchParams.get("car") || "";
+            const scan = catalog.listScanTargets(car);
+            const virtualHrefs = new Set(virtualEcus.map((ecu) => ecu.href).filter(Boolean));
+            for (const target of scan.targets || []) {
+              for (const ecu of target.ecus || []) {
+                if (virtualHrefs.has(ecu.href)) ecu.virtual = true;
+              }
+              target.ecus.sort((a, b) => Number(Boolean(b.virtual)) - Number(Boolean(a.virtual)));
+            }
+            scan.virtualEcus = getVirtualEcusInfo();
+            return sendJsonMaybeGzip(req, res, 200, scan);
+          }
+
+          if (req.method === "POST" && pathname === "/api/ddt4all/scan-probe") {
+            const body = await readJsonBody(req);
+            return sendJsonMaybeGzip(req, res, 200, await ddt4all.probeAddress(body));
+          }
+
+          if (req.method === "GET" && pathname === "/api/ddt4all/ecu") {
+            return sendJsonMaybeGzip(req, res, 200, catalog.getEcu(reqUrl.searchParams.get("href")));
+          }
+
+          if (req.method === "GET" && pathname === "/api/ddt4all/screen") {
+            return sendJsonMaybeGzip(
+              req,
+              res,
+              200,
+              catalog.getScreen(reqUrl.searchParams.get("href"), reqUrl.searchParams.get("name"))
+            );
+          }
+
+          if (req.method === "GET" && pathname === "/api/ddt4all/requests") {
+            return sendJsonMaybeGzip(
+              req,
+              res,
+              200,
+              catalog.listRequests(reqUrl.searchParams.get("href"), {
+                search: reqUrl.searchParams.get("search") || "",
+                offset: reqUrl.searchParams.get("offset") || 0,
+                limit: reqUrl.searchParams.get("limit") || 100,
+              })
+            );
+          }
+
+          if (req.method === "GET" && pathname === "/api/ddt4all/request") {
+            return sendJsonMaybeGzip(
+              req,
+              res,
+              200,
+              catalog.getRequest(reqUrl.searchParams.get("href"), reqUrl.searchParams.get("name"))
+            );
+          }
+
+          if (req.method === "GET" && pathname === "/api/ddt4all/graphic") {
+            const graphic = catalog.getGraphic(reqUrl.searchParams.get("name"));
+            if (!graphic) return sendJson(res, 404, { error: "Graphic not found" });
+            res.writeHead(200, {
+              "Content-Type": graphic.contentType,
+              "Content-Length": graphic.data.length,
+              "Cache-Control": "public, max-age=86400",
+            });
+            res.end(graphic.data);
+            return;
+          }
+
+          if (req.method === "POST" && pathname === "/api/ddt4all/session") {
+            const body = await readJsonBody(req);
+            if (body.action === "stop") {
+              return sendJsonMaybeGzip(req, res, 200, await ddt4all.stopSession());
+            }
+            return sendJsonMaybeGzip(req, res, 200, await ddt4all.startSession(body));
+          }
+
+          if (req.method === "POST" && pathname === "/api/ddt4all/read") {
+            const body = await readJsonBody(req);
+            return sendJsonMaybeGzip(req, res, 200, await ddt4all.read(body));
+          }
+
+          if (req.method === "POST" && pathname === "/api/ddt4all/execute") {
+            const body = await readJsonBody(req);
+            return sendJsonMaybeGzip(req, res, 200, await ddt4all.execute(body));
+          }
+
+          return sendJson(res, 404, { error: `Unknown DDT4all endpoint: ${pathname}` });
+        } catch (err) {
+          if (err instanceof Ddt4allError) {
+            return sendJsonMaybeGzip(req, res, err.status, { error: err.message, code: err.code });
+          }
+          return sendJsonMaybeGzip(req, res, 500, { error: err.message });
+        }
+      }
+
       // --- Static files ---
       const relPath = pathname === "/" ? "index.html" : pathname.replace(/^\/+/, "");
       const safePath = path.normalize(relPath).replace(/^(\.\.[/\\])+/, "");
@@ -560,8 +764,14 @@ function start(port) {
 
 process.on("SIGINT", async () => {
   if (recorder.active) recorder.stop();
+  destroyVirtualEcus();
+  ddt4all.close();
   if (activeAdapter) await activeAdapter.disconnect();
   process.exit(0);
 });
 
-start(DEFAULT_PORT);
+if (require.main === module) {
+  start(DEFAULT_PORT);
+}
+
+module.exports = { createServer, start, ddt4all };

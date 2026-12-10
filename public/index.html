@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>XCB CAN Studio — Megane E-Tech Trace, Live CAN-FD &amp; E2E Discovery</title>
+  <link rel="icon" href="data:," />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -46,7 +47,7 @@
         <button class="tab-btn" data-tab="files" title="Independently load CAN log files (.asc, .candump) and DBC files and inspect metadata">Files &amp; Metadata</button>
         <button class="tab-btn" data-tab="adapter" title="Connect Elmue CANable 2.5 (SLCAN / Candlelight) or Virtual simulator, configure CAN/CAN-FD bitrates, and stream">Adapter Setup &amp; Live</button>
         <button class="tab-btn" data-tab="discovery" title="Inspect all CAN IDs, decode E2E CRC-8/counters, edit multi-signal DBC frames, and create 1-bit flags or enums">DBC Editor &amp; Discovery</button>
-        <button class="tab-btn" data-tab="tools" title="Configurable Battery Cell Map and CAN Log Hardware Replay tool">Tools</button>
+        <button class="tab-btn" data-tab="tools" title="Battery Cell Map, CAN Log Hardware Replay, Keyboard Shortcuts and DDT4all ECU Diagnostics">Tools</button>
       </div>
 
       <div class="transport">
@@ -629,11 +630,12 @@
           </div>
         </section>
 
-        <!-- Tab 5: Tools (Configurable Battery Map & Hardware Log Replay) -->
+        <!-- Tab 5: Tools (Battery Map, Hardware Replay, DDT4all Diagnostics & Shortcuts) -->
         <section id="tab-tools" class="view-pane">
           <div class="subtool-bar">
             <button class="btn btn-primary btn-sm subtool-btn active" data-subtool="battery" title="View and configure the HV Battery Cell Voltage Map">Battery Cell Map</button>
             <button class="btn btn-sm subtool-btn" data-subtool="replay" title="Replay a saved CAN/CAN-FD log file onto the physical CAN adapter">CAN Log Replay</button>
+            <button class="btn btn-sm subtool-btn" data-subtool="ddt4all" title="Browse the DDT4all car/ECU database, render its diagnostic layout screens, and read/write ECU parameters over the active CAN or CAN-FD adapter">DDT4all Diagnostics</button>
             <button class="btn btn-sm subtool-btn" data-subtool="shortcuts" title="Configure global keyboard shortcuts for Record, Play/Pause, and 10 quick Marker messages">Keyboard Shortcuts</button>
           </div>
 
@@ -744,6 +746,206 @@
             </div>
           </div>
 
+          <!-- Sub-Tool 4: DDT4all ECU Diagnostics & Layout Renderer -->
+          <div id="subtool-ddt4all" class="subtool-pane">
+            <div class="ddt-view-bar">
+              <div class="ddt-view-tabs">
+                <button class="ddt-view-btn active" data-ddtview="connection" title="Adapter, car/ECU selection and ECU scan">Connection &amp; ECU Scan</button>
+                <button class="ddt-view-btn" data-ddtview="layout" title="Render and interact with the selected DDT4all layout screen">Layout</button>
+                <button class="ddt-view-btn" data-ddtview="explorer" title="Browse and execute every raw request in the selected ECU definition">Request Explorer</button>
+              </div>
+              <div class="ddt-view-session">
+                <span id="ddtStatusBadge" class="badge badge-info">Offline</span>
+                <button id="ddtStart" class="btn btn-green btn-sm" title="Start the ECU diagnostic session and begin reading the displayed parameters">Start / Connect</button>
+                <button id="ddtStop" class="btn btn-sm" disabled title="Stop the DDT4all diagnostic session and tester-present keepalive">Stop Session</button>
+              </div>
+            </div>
+
+            <!-- DDT4all subview: connection, car/ECU selection and ECU scan -->
+            <div id="ddtview-connection" class="ddt-subview active">
+              <div class="card">
+                <div class="card-header">
+                  <div class="card-title">Connection &amp; ECU Selection</div>
+                  <button id="ddtRefreshStatus" class="btn btn-sm" title="Re-read the active adapter, bitrate and CAN/CAN-FD state">Refresh Adapter</button>
+                </div>
+
+                <div class="ddt-connection-grid">
+                  <div class="field">
+                    <label>Bus Protocol</label>
+                    <select id="ddtProtocol" title="Choose Classic CAN or CAN-FD. The adapter's configured bitrate is used unchanged; no baud-rate switching is performed.">
+                      <option value="can">Classic CAN</option>
+                      <option value="canfd">CAN-FD</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label>Car / Project</label>
+                    <select id="ddtCar" title="Vehicle project from the DDT4all db.json database"></select>
+                  </div>
+                  <div class="field">
+                    <label>ECU</label>
+                    <select id="ddtEcu" title="CAN ECU definition from ecu.zip for the selected car"></select>
+                  </div>
+                </div>
+                <div id="ddtAdapterInfo" class="ddt-meta">Checking adapter...</div>
+                <div id="ddtEcuInfo" class="ddt-meta" style="margin-top:8px;">No ECU selected.</div>
+              </div>
+
+              <div class="card">
+                <div class="card-header">
+                  <div class="card-title">
+                    <span>ECU Scan</span>
+                    <span id="ddtScanBadge" class="badge badge-info">Idle</span>
+                  </div>
+                  <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                    <label style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text-dim);">
+                      Probe timeout
+                      <select id="ddtScanTimeout" title="How long to wait for each ECU to answer TesterPresent">
+                        <option value="100">100 ms</option>
+                        <option value="150" selected>150 ms</option>
+                        <option value="250">250 ms</option>
+                        <option value="500">500 ms</option>
+                      </select>
+                    </label>
+                    <label class="ddt-check" title="By default, virtual ECU results show only the exact version that responded. Enable this to list every DDT4all version stored at the same address.">
+                      <input type="checkbox" id="ddtScanShowAll" /> Show non-matching ECUs
+                    </label>
+                    <button id="ddtScan" class="btn btn-green btn-sm" title="Probe every CAN request/response pair registered for the selected car and list the ECUs that answer">Scan ECUs</button>
+                    <button id="ddtScanStop" class="btn btn-sm" disabled title="Stop the ECU scan after the current probe">Stop Scan</button>
+                  </div>
+                </div>
+                <p style="font-size:12px;color:var(--text-dim);margin:0 0 8px;">
+                  Probes all Classic CAN and 29-bit address pairs registered for the selected car with UDS <code>TesterPresent</code>.
+                  A negative UDS response still counts as a found ECU. Select a result to load that ECU definition and open its Layout.
+                </p>
+                <div id="ddtScanProgressText" class="ddt-scan-progress">Select a car, then click <strong>Scan ECUs</strong>.</div>
+                <div class="busload-track"><div id="ddtScanProgressBar" class="busload-fill" style="width:0%;background:var(--accent);"></div></div>
+                <div class="table-wrap" style="max-height:340px;margin-top:8px;">
+                  <table class="can-table">
+                    <thead>
+                      <tr>
+                        <th>Request → Response</th>
+                        <th>Type</th>
+                        <th>ECU definition</th>
+                        <th>Group</th>
+                        <th>Action</th>
+                      </tr>
+                    </thead>
+                    <tbody id="ddtScanBody">
+                      <tr><td colspan="5" style="color:var(--text-muted);">No scan run yet.</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header">
+                  <div class="card-title">Diagnostic Log</div>
+                  <button id="ddtClearLog" class="btn btn-sm" title="Clear the diagnostic log">Clear</button>
+                </div>
+                <div id="ddtLog" class="ddt-log"></div>
+              </div>
+            </div>
+
+            <!-- DDT4all subview: layout rendering -->
+            <div id="ddtview-layout" class="ddt-subview ddt-layout-subview">
+              <div class="card ddt-layout-toolbar">
+                <div class="card-header" style="margin-bottom:8px;">
+                  <div class="card-title">
+                    <span id="ddtScreenTitle">Layout View</span>
+                    <span id="ddtScreenStats" class="badge badge-info">No screen</span>
+                  </div>
+                  <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                    <button id="ddtToggleExplorer" class="btn btn-sm" title="Browse every request in the selected ECU definition">Request Explorer</button>
+                    <button id="ddtZoomOut" class="btn btn-sm" title="Zoom out">&minus;</button>
+                    <select id="ddtZoom" title="Layout zoom">
+                      <option value="fit" selected>Fit width</option>
+                      <option value="0.5">50%</option>
+                      <option value="0.75">75%</option>
+                      <option value="1">100%</option>
+                      <option value="1.25">125%</option>
+                      <option value="1.5">150%</option>
+                      <option value="2">200%</option>
+                    </select>
+                    <button id="ddtZoomIn" class="btn btn-sm" title="Zoom in">+</button>
+                  </div>
+                </div>
+
+                <div class="ddt-layout-config">
+                  <div class="field">
+                    <label>Category</label>
+                    <select id="ddtCategory" title="DDT4all layout category"></select>
+                  </div>
+                  <div class="field">
+                    <label>Layout Screen</label>
+                    <select id="ddtScreen" title="DDT4all layout screen to render"></select>
+                  </div>
+                  <div class="field">
+                    <label>Refresh</label>
+                    <div class="ddt-inline">
+                      <label class="ddt-check"><input type="checkbox" id="ddtAutoRefresh" checked /> Auto</label>
+                      <select id="ddtRefreshMs" title="Poll interval for displayed values">
+                        <option value="100">100 ms</option>
+                        <option value="250" selected>250 ms</option>
+                        <option value="500">500 ms</option>
+                        <option value="1000">1 s</option>
+                        <option value="2000">2 s</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label>Actions</label>
+                    <div class="ddt-inline">
+                      <button id="ddtRefreshNow" class="btn btn-sm" title="Read all displayed parameters once">Refresh Now</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card ddt-layout-card">
+                <div id="ddtLayoutWrap" class="ddt-layout-wrap">
+                  <div id="ddtEmpty" class="ddt-empty">
+                    Select a car, ECU and layout screen to render the DDT4all view. The view is drawn directly from
+                    <code>ecu_def/ecu.zip</code>; displayed values are read over the active OBD/UDS interface.
+                  </div>
+                  <div id="ddtStage" class="ddt-stage" style="display:none;">
+                    <div id="ddtScreenRoot" class="ddt-screen"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- DDT4all subview: raw request explorer -->
+            <div id="ddtview-explorer" class="ddt-subview ddt-explorer-subview">
+              <div id="ddtExplorerCard" class="card ddt-explorer-card">
+                <div class="card-header">
+                  <div class="card-title">
+                    <span>Request Explorer</span>
+                    <span id="ddtExplorerCount" class="badge badge-info">0 requests</span>
+                  </div>
+                  <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                    <button id="ddtExplorerChangeEcu" class="btn btn-sm" title="Go back to Connection & ECU Scan to choose another ECU">Change ECU</button>
+                    <input id="ddtExplorerSearch" type="text" placeholder="Filter request name or sent bytes..." style="width:260px;" title="Case-insensitive request name / sent-byte filter" />
+                    <button id="ddtExplorerReload" class="btn btn-sm" title="Reload the request list">Reload</button>
+                  </div>
+                </div>
+                <div id="ddtExplorerContext" class="ddt-meta">Select an ECU in Connection &amp; ECU Scan.</div>
+                <div class="ddt-explorer-split">
+                  <div class="table-wrap">
+                    <table class="can-table">
+                      <thead>
+                        <tr><th>Request</th><th>Sent Bytes</th><th>Kind</th></tr>
+                      </thead>
+                      <tbody id="ddtExplorerBody"></tbody>
+                    </table>
+                  </div>
+                  <div id="ddtExplorerDetail" class="ddt-explorer-detail">
+                    <div style="color:var(--text-muted);">Select a request to read or write it.</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <!-- Sub-Tool 3: Keyboard Shortcut Editor -->
           <div id="subtool-shortcuts" class="subtool-pane">
             <div class="card">
@@ -778,5 +980,6 @@
   </div>
 
   <script type="module" src="app.js"></script>
+  <script type="module" src="ddt4all.js"></script>
 </body>
 </html>

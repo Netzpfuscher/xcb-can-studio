@@ -1,0 +1,185 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+
+const { createServer, ddt4all } = require("../server");
+
+let server;
+let base;
+
+test.before(async () => {
+  server = createServer();
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  base = `http://127.0.0.1:${server.address().port}`;
+});
+
+test.after(async () => {
+  await new Promise((resolve) => {
+    server.close(resolve);
+    server.closeAllConnections?.();
+  });
+  ddt4all.close();
+});
+
+async function getJson(path) {
+  const res = await fetch(`${base}${path}`);
+  const body = await res.json();
+  return { res, body };
+}
+
+test("serves the DDT4all status endpoint", async () => {
+  const { res, body } = await getJson("/api/ddt4all/status");
+  assert.equal(res.status, 200);
+  assert.equal(body.catalog.ok, true);
+  assert.ok(body.catalog.entries > 5000);
+  assert.equal(body.catalog.ecuDefinitions, 2459);
+  assert.equal(body.adapter.connected, false);
+});
+
+test("serves cars, ECUs, ECU metadata and a layout screen", async () => {
+  const cars = await getJson("/api/ddt4all/cars");
+  assert.equal(cars.res.status, 200);
+  const xcb = cars.body.cars.find((car) => car.code === "XCB");
+  assert.ok(xcb);
+
+  const ecus = await getJson("/api/ddt4all/ecus?car=XCB");
+  assert.equal(ecus.res.status, 200);
+  assert.ok(ecus.body.ecus.length > 100);
+
+  const href = "ESC_X82___UDS___V1_9_20200730T164824.json";
+  const meta = await getJson(`/api/ddt4all/ecu?href=${encodeURIComponent(href)}`);
+  assert.equal(meta.res.status, 200);
+  assert.equal(meta.body.obd.txIdHex, "0x740");
+  assert.equal(meta.body.layout.hasScreens, true);
+
+  const screenName = meta.body.layout.screens[0].name;
+  const screen = await getJson(
+    `/api/ddt4all/screen?href=${encodeURIComponent(href)}&name=${encodeURIComponent(screenName)}`
+  );
+  assert.equal(screen.res.status, 200);
+  assert.equal(screen.body.name, screenName);
+  assert.ok(screen.body.stats.labels > 0);
+});
+
+test("serves ECU scan targets and rejects probes without an adapter", async () => {
+  const targets = await getJson("/api/ddt4all/scan-targets?car=XCB");
+  assert.equal(targets.res.status, 200);
+  assert.ok(targets.body.targets.length > 30);
+  assert.ok(targets.body.targets.some((target) => target.txIdHex === "0x745" && target.rxIdHex === "0x765"));
+  assert.equal(targets.body.unmappedEcus, 0);
+
+  const probe = await fetch(`${base}/api/ddt4all/scan-probe`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ txId: "0x745", rxId: "0x765", ext: false, protocol: "can", timeoutMs: 100 }),
+  });
+  assert.equal(probe.status, 400);
+  const body = await probe.json();
+  assert.equal(body.code, "DDT4ALL_NO_ADAPTER");
+});
+
+test("the Virtual adapter exposes emulated ECUs to scan, probe and read", async () => {
+  const connect = await fetch(`${base}/api/adapter/connect`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ transport: "virtual", target: "virtual://xcb-canfd" }),
+  });
+  assert.equal(connect.status, 200);
+  const connected = await connect.json();
+  assert.ok(connected.snapshot.virtualEcus.length >= 6);
+
+  const start = await fetch(`${base}/api/adapter/start`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      nominalBitrate: 500000,
+      nominalSamplePct: 75,
+      enableFd: true,
+      dataBitrate: 2000000,
+      dataSamplePct: 75,
+      mode: "normal",
+    }),
+  });
+  assert.equal(start.status, 200);
+
+  const targets = await getJson("/api/ddt4all/scan-targets?car=XCB");
+  const virtualDefinitions = targets.body.targets.flatMap((target) => target.ecus).filter((ecu) => ecu.virtual);
+  assert.ok(virtualDefinitions.length >= 6);
+  assert.ok(targets.body.virtualEcus.length >= 6);
+
+  const probe = await fetch(`${base}/api/ddt4all/scan-probe`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ txId: "0x745", rxId: "0x765", ext: false, protocol: "can", timeoutMs: 500 }),
+  });
+  assert.equal(probe.status, 200);
+  assert.equal((await probe.json()).responded, true);
+
+  const read = await fetch(`${base}/api/ddt4all/read`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      href: "BCM_C1A_B3_DDT_51_v2_20211217T151107.json",
+      requests: ["DataRead.AAM_FIRST_MOUNT_CF"],
+      protocol: "can",
+    }),
+  });
+  assert.equal(read.status, 200);
+  const readBody = await read.json();
+  assert.equal(readBody.ok, true);
+  assert.equal(readBody.results[0].values.AAM_FIRST_MOUNT_CF.invalid, false);
+
+  const disconnect = await fetch(`${base}/api/adapter/disconnect`, { method: "POST" });
+  assert.equal(disconnect.status, 200);
+});
+
+test("serves the request explorer endpoints", async () => {
+  const href = "ESC_X82___UDS___V1_9_20200730T164824.json";
+  const list = await getJson(`/api/ddt4all/requests?href=${encodeURIComponent(href)}&search=Wheel&limit=5`);
+  assert.equal(list.res.status, 200);
+  assert.ok(list.body.total > 0);
+  assert.ok(list.body.requests.length <= 5);
+
+  const detail = await getJson(
+    `/api/ddt4all/request?href=${encodeURIComponent(href)}&name=${encodeURIComponent(list.body.requests[0].name)}`
+  );
+  assert.equal(detail.res.status, 200);
+  assert.equal(detail.body.request.name, list.body.requests[0].name);
+});
+
+test("serves graphics from ecu.zip", async () => {
+  const res = await fetch(`${base}/api/ddt4all/graphic?name=${encodeURIComponent("multimedia/radio_2012_fascia.gif")}`);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get("content-type"), "image/gif");
+  const data = Buffer.from(await res.arrayBuffer());
+  assert.equal(data.subarray(0, 3).toString("ascii"), "GIF");
+});
+
+test("rejects diagnostics without an adapter with a useful error", async () => {
+  const res = await fetch(`${base}/api/ddt4all/read`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      href: "ESC_X82___UDS___V1_9_20200730T164824.json",
+      requests: ["DataRead.Vehicle speed"],
+      protocol: "can",
+    }),
+  });
+  assert.equal(res.status, 400);
+  const body = await res.json();
+  assert.equal(body.code, "DDT4ALL_NO_ADAPTER");
+  assert.match(body.error, /No CAN adapter connected/);
+});
+
+test("returns 404 for unknown DDT4all endpoints", async () => {
+  const res = await fetch(`${base}/api/ddt4all/does-not-exist`);
+  assert.equal(res.status, 404);
+});
+
+test("still serves the main application page", async () => {
+  const res = await fetch(`${base}/`);
+  assert.equal(res.status, 200);
+  const html = await res.text();
+  assert.match(html, /XCB CAN Studio/);
+});
