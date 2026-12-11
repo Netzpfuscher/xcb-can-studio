@@ -55,7 +55,7 @@ export class TimeSeriesChart {
         pointerId: e.pointerId,
         startX: Math.max(m.padL, Math.min(m.padL + m.plotW, x)),
         currentX: Math.max(m.padL, Math.min(m.padL + m.plotW, x)),
-        startT: this._timeAtX(x, m),
+        startT: this._timeAtX(e.clientX, m),
         moved: false,
       };
       this.selection = null;
@@ -91,7 +91,7 @@ export class TimeSeriesChart {
       const m = this._plotMetrics();
       const x = Math.max(m.padL, Math.min(m.padL + m.plotW, e.clientX - m.rect.left));
       const startT = this.drag.startT;
-      const endT = this._timeAtX(x, m);
+      const endT = this._timeAtX(e.clientX, m);
       const moved = this.drag.moved || Math.abs(x - this.drag.startX) > 6;
       this.drag = null;
       this.selection = null;

@@ -75,6 +75,7 @@ The Windows bundle does not require Node.js, npm, or Python for the **Virtual** 
 ### 1. Chart & Gauges
 
 - Load and play `.asc` or `candump` traces from `workspace/`.
+- The initial view uses **VehicleSpeedA3_Raw** in a **Full**-trace window; select another window to focus on a shorter interval.
 - Play, pause, loop, and scrub with a configurable timebase from `0.1x` to `10x`.
 - Sliding chart windows of 2 s, 5 s, 10 s, or the full trace.
 - Add any decoded signal as a chart line, with optional 0–100 % normalization.
@@ -82,7 +83,7 @@ The Windows bundle does not require Node.js, npm, or Python for the **Virtual** 
 - Drag a span on the chart to zoom into that time range; double-click or **Reset Zoom** to return.
 - Click the chart to move the playback cursor to that point and refresh the gauge/bitfield values.
 - Slow signals (1 Hz and below) are held at their last known value, including at the left/right chart edges.
-- **Normalize** is enabled by default so signals with different units (for example pack voltage and vehicle speed) remain visible together; uncheck it to compare raw magnitudes on one shared axis.
+- Use **Normalize (0–100 %)** when plotting signals with very different units (for example pack voltage and vehicle speed) so each signal gets its own vertical scale; leave it off for raw values on a shared axis.
 - Save and load complete chart/gauge/bitfield/battery-map layouts.
 
 ### 2. Files & Metadata

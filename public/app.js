@@ -78,12 +78,12 @@ const state = {
   isPlaying: false,
   simTime: 0,
   speed: 1.0,
-  windowSec: "5",
+  windowSec: "full",
   customWindowSec: 15,
   chartZoom: null,
   loop: true,
   lastRafTs: null,
-  normalizedChart: true,
+  normalizedChart: false,
 
   sidebarFilter: "all",
   sidebarSearch: "",
@@ -558,10 +558,9 @@ function loadPresetSelections() {
     if (sig) addSignalToGauge(cid, sig, min, max, false);
   };
 
-  tryAddChart(0x6c9, "HV_PackVoltage");
-  tryAddChart(0x5a3, "VehicleRange_km");
-  tryAddChart(0x53b, "WakeUptimeSeconds");
-  tryAddChart(0x5f7, "Cell_01_V");
+  // Default chart view: a single, raw vehicle-speed trace. This keeps the
+  // first view readable and makes click/zoom behaviour obvious.
+  tryAddChart(0x289, "VehicleSpeedA3_Raw");
 
   tryAddGauge(0x429, "HV_SoC", 0, 100);
   tryAddGauge(0x6db, "HV_BatterySOH", 0, 100);
@@ -1007,9 +1006,17 @@ function renderChartAndGauges() {
     tMax = clampChartTime(state.chartZoom.tMax);
     if (tMax <= tMin) tMax = Math.min(state.trace.tEnd, tMin + 0.1);
   } else {
-    tMax = state.simTime;
     const winSec = getActiveWindowDurationSec();
-    tMin = winSec === null ? state.trace.tStart : Math.max(state.trace.tStart, tMax - winSec);
+    if (winSec === null) {
+      // "Full" always means the complete loaded trace, independent of the
+      // playback/click cursor. Using tMax = simTime made Full stop at the
+      // cursor (e.g. 0..136 s) instead of showing the whole drive.
+      tMin = state.trace.tStart;
+      tMax = state.trace.tEnd;
+    } else {
+      tMax = state.simTime;
+      tMin = Math.max(state.trace.tStart, tMax - winSec);
+    }
   }
   updateChartZoomUi();
 

@@ -80,11 +80,11 @@
           <span class="control-label">Win</span>
           <select id="windowSelect">
             <option value="2">2s</option>
-            <option value="5" selected>5s</option>
+            <option value="5">5s</option>
             <option value="10">10s</option>
             <option value="30">30s</option>
             <option value="60">60s</option>
-            <option value="full">Full</option>
+            <option value="full" selected>Full</option>
             <option value="custom">Custom...</option>
           </select>
           <input id="customWindowSec" type="number" step="1" min="0.5" max="86400" value="15" style="display:none;width:58px;" title="Custom window in seconds" />
@@ -132,7 +132,7 @@
               </div>
               <div style="display:flex;gap:8px;align-items:center;">
                 <label style="display:flex;align-items:center;gap:5px;font-size:12px;color:var(--text-dim);cursor:pointer;">
-                  <input type="checkbox" id="chkNormalize" checked /> Normalize (0–100%)
+                  <input type="checkbox" id="chkNormalize" /> Normalize (0–100%)
                 </label>
                 <span id="chartZoomBadge" class="badge badge-warn" style="display:none;">ZOOM</span>
                 <button id="btnResetZoom" class="btn btn-sm" disabled title="Leave chart zoom and return to the normal time window">Reset Zoom</button>
