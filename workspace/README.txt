@@ -8,4 +8,5 @@ logs.
 The large capture files are intentionally ignored by git. The application
 creates this folder automatically if it is missing.
 
-The XCB DBC itself lives one level up, at ../megane-etech-xcb.dbc.
+The XCB DBC itself lives in this folder at megane-etech-xcb.dbc and is
+tracked by git.

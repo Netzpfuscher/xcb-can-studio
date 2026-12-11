@@ -17,7 +17,7 @@ const { Ddt4allService, Ddt4allError } = require("./lib/ddt4all/service");
 const { createVirtualEcus } = require("./lib/ddt4all/virtualEcus");
 
 const PUBLIC_DIR = path.join(__dirname, "public");
-const PROJECT_DBC_PATH = path.join(__dirname, "megane-etech-xcb.dbc");
+const PROJECT_DBC_PATH = path.join(__dirname, "workspace", "megane-etech-xcb.dbc");
 const PROJECT_WORKSPACE_DIR = path.join(__dirname, "workspace");
 const RELEASE_WORKSPACE_DIR = path.join(__dirname, "..", "workspace");
 const DEFAULT_WORKSPACE_DIR = fs.existsSync(PROJECT_WORKSPACE_DIR)

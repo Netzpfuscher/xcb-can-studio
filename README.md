@@ -19,7 +19,7 @@ No `npm install` is required: the server uses only Node.js built-in modules, and
 - **Live recording and replay**: `.candump`/`.asc` recording, user markers, and replay onto a physical adapter.
 - **DDT4all diagnostics**: browse the supplied `ecu_def/ecu.zip`, scan for ECUs, render original DDT4all layouts, read/write parameters, and use a raw request explorer.
 - **Virtual ECUs** for testing without hardware: BCM, ESC/ABS, BMS, front camera, audio amplifier, HVAC, and a standard OBD-II ECM.
-- **Versioned XCB DBC and analysis**: [`megane-etech-xcb.dbc`](megane-etech-xcb.dbc) and [`DOCUMENTATION.md`](DOCUMENTATION.md).
+- **Versioned XCB DBC and analysis**: [`megane-etech-xcb.dbc`](workspace/megane-etech-xcb.dbc) and [`DOCUMENTATION.md`](DOCUMENTATION.md).
 
 ---
 
@@ -91,7 +91,7 @@ The Windows bundle does not require Node.js, npm, or Python for the **Virtual** 
 The XCB DBC is versioned here:
 
 ```text
-megane-etech-xcb.dbc
+workspace/megane-etech-xcb.dbc
 ```
 
 ### 3. Adapter Setup & Live
@@ -199,26 +199,27 @@ The repository includes:
 
 | File | Purpose |
 | :--- | :--- |
-| [`megane-etech-xcb.dbc`](megane-etech-xcb.dbc) | XCB-specific DBC, including battery, climate, seat, steering, speed, torque, VIN, and E2E signals. |
+| [`megane-etech-xcb.dbc`](workspace/megane-etech-xcb.dbc) | XCB-specific DBC, including battery, climate, seat, steering, speed, torque, VIN, and E2E signals. |
 | [`DOCUMENTATION.md`](DOCUMENTATION.md) | Reverse-engineering notes, marker analysis, signal scales, OVMS/Ariya cross-checks, gear-ratio validation, and open questions. |
 | [`DDT4ALL.md`](DDT4ALL.md) | DDT4all integration, API, virtual ECUs, and limitations. |
 
 The DBC currently contains **61 mapped messages**.
 
-The raw traces live in the git-ignored `workspace/` folder; the standalone decoder remains in the parent:
+The traces live in the git-ignored `workspace/` folder. The XCB DBC in that folder is explicitly tracked. The standalone decoder remains in the parent:
 
 ```text
 workspace/new.candump
 workspace/older.candump
 workspace/trace_20261207_164812.asc
 workspace/easylink-all.dbc
+workspace/megane-etech-xcb.dbc
 ../decode_xcb.py
 ```
 
-`decode_xcb.py` automatically finds the DBC at its new project location. Example, from the project directory:
+`decode_xcb.py` automatically finds the DBC in `workspace/`. Example, from the project directory:
 
 ```bash
-python3 ../decode_xcb.py workspace/new.candump --signals --filter 0x5C2,0x611
+python3 ../decode_xcb.py workspace/new.candump --dbc workspace/megane-etech-xcb.dbc --signals --filter 0x5C2,0x611
 ```
 
 The CAN analysis is community reverse engineering, not an official Renault document. Treat candidate signals and scales as provisional until verified on the vehicle.
@@ -249,10 +250,10 @@ xcb-can-studio/
 │   ├── obd/                  ISO-TP, UDS, OBD, virtual ECU
 │   └── ddt4all/              ZIP reader, codec, catalog, service, virtual ECUs
 ├── test/                     54 Node tests
-├── workspace/                traces, recordings and markers (git-ignored)
+├── workspace/                traces, recordings, markers and the XCB DBC
+│                             (traces ignored; DBC tracked)
 ├── ecu_def/ecu.zip           DDT4all database (user-provided, not in git)
 ├── release/                  portable Windows build assets
-├── megane-etech-xcb.dbc      XCB DBC
 ├── DOCUMENTATION.md          CAN analysis
 └── DDT4ALL.md                DDT4all integration guide
 ```

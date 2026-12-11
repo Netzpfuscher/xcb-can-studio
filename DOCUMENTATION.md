@@ -1,6 +1,6 @@
 # Megane E-Tech (XCB) Multimedia CAN Bus Analysis & Decoder Guide
 
-This directory contains the XCB-specific DBC definition (`megane-etech-xcb.dbc`) and its analysis documentation. The zero-dependency `decode_xcb.py` remains in the parent workspace (`../`); the raw CAN captures are in `workspace/` and are intentionally git-ignored because of their size. The long `new.candump` drive also contains 25 user markers for HVAC, steering and heated-seat changes, which confirmed several previously unconfirmed signals.
+This directory contains the XCB analysis documentation; the DBC definition lives in `workspace/megane-etech-xcb.dbc`. The zero-dependency `decode_xcb.py` remains in the parent workspace (`../`); the raw CAN captures are in `workspace/` and are intentionally git-ignored because of their size; the XCB DBC in that folder is tracked. The long `new.candump` drive also contains 25 user markers for HVAC, steering and heated-seat changes, which confirmed several previously unconfirmed signals.
 
 ---
 
@@ -11,7 +11,7 @@ This directory contains the XCB-specific DBC definition (`megane-etech-xcb.dbc`)
 | `workspace/trace_20261207_164812.asc` | Vector ASC v8.5.0 trace (`12.555 s`, `24,578` standard 11-bit `Rx` frames, `267` unique CAN IDs, ~`1,958 frames/s`). Note: the `Mon Dec 07 2026` header timestamp comes from the logging tool clock, not the vehicle. |
 | `workspace/new.candump` | 734 s / 1,540,556-frame drive capture (`297` IDs) with 25 markers: temp up/down, steer left/right, fan up/down, HVAC Auto, and heated-seat levels. Used to confirm the climate/seat signals below. |
 | `workspace/easylink-all.dbc` | Reference DBC from the older Renault Easylink CSM telegram table (`265` messages, all raw `scale=1, offset=0`, no units/`VAL_`). |
-| `megane-etech-xcb.dbc` | New XCB-specific Vector DBC with verified/candidate scalings, units, E2E CRC/counter fields, and reassigned LBC battery cell frames (`61` mapped messages covering confirmed & candidate XCB signals). |
+| `workspace/megane-etech-xcb.dbc` | New XCB-specific Vector DBC with verified/candidate scalings, units, E2E CRC/counter fields, and reassigned LBC battery cell frames (`61` mapped messages covering confirmed & candidate XCB signals). |
 | `../decode_xcb.py` | Pure Python 3 (stdlib-only) decoder supporting Vector `.asc` and Linux `candump` logs, DBC decoding, E2E CRC-8 verification, filtering, CSV export, and JSON export. |
 | `DOCUMENTATION.md` | This document (inside `xcb-can-studio/`). |
 
@@ -135,7 +135,7 @@ The following `16` CAN IDs were verified to pass **100%** against **CRC-8 SAE-J1
 
 ## 4. How to Use `decode_xcb.py`
 
-`../decode_xcb.py` requires **Python 3.8+** and **no external packages** (`cantools` / `python-can` are not needed). It finds `megane-etech-xcb.dbc` in this directory automatically, even when launched from the parent workspace.
+`../decode_xcb.py` requires **Python 3.8+** and **no external packages** (`cantools` / `python-can` are not needed). It finds `workspace/megane-etech-xcb.dbc` automatically, even when launched from the parent workspace.
 
 ### Print full summary + 96-cell voltage map
 ```bash
@@ -166,7 +166,7 @@ python3 ../decode_xcb.py workspace/trace_20261207_164812.asc --json summary.json
 
 ### Use with a different DBC or Linux `candump` log
 ```bash
-python3 ../decode_xcb.py workspace/my_candump.log --dbc megane-etech-xcb.dbc
+python3 ../decode_xcb.py workspace/my_candump.log --dbc workspace/megane-etech-xcb.dbc
 ```
 
 ---
@@ -182,7 +182,7 @@ npm start
 ```
 
 ### Features
-* **Trace & DBC Loading**: Auto-loads workspace `.asc` / `.candump` / `.dbc` files from the parent workspace and the project DBC (`megane-etech-xcb.dbc`) or accepts uploaded logs (Classic CAN & CAN-FD) and `.dbc` files, with instant DBC switching.
+* **Trace & DBC Loading**: Auto-loads workspace `.asc` / `.candump` / `.dbc` files, including the tracked XCB DBC (`workspace/megane-etech-xcb.dbc`) or accepts uploaded logs (Classic CAN & CAN-FD) and `.dbc` files, with instant DBC switching.
 * **CANable 2.5 Adapter Interface (`Adapter Setup & Live` tab — Windows & Linux)**:
   * **Elmue SLCAN (Serial CDC)**: Pure Node.js driver supporting `/dev/ttyACM*` (Linux/macOS) and `COM*` (Windows PowerShell `.NET SerialPort` bridge) with `V` firmware/MCU/clock/limits status, `*Boot0:?`, `s`/`y` exact bit-timing, `MFEDS` feedback/errors, `MR`/`Mr` 120 Ω termination, `MI`/`Mi` LED blink, `L` busload, and Classic CAN + CAN-FD (`t`/`T`/`r`/`R`/`d`/`D`/`b`/`B`).
   * **Elmue Candlelight (USB WinUSB/libusb)**: Ported from Elmue's Python reference (`xcb-can-studio/lib/elmue_py/` + `candlelight_bridge.py`), using WinUSB on Windows and `libusb-1.0` on Linux (`ELM_DevFlagProtocolElmue | ELM_DevFlagSendUsbBlobs`, `ELM_ReqGetBoardInfo`, `GS_ReqGetCapabilitiesFD`, `ELM_ReqSetBusLoadReport`, `MKB_ReqRecoverBusOff`, Classic CAN & CAN-FD up to 64 bytes).
