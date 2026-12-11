@@ -1,4 +1,4 @@
-VERSION "XCB_1.5"
+VERSION "XCB_1.6"
 
 NS_ :
 	NS_DESC_
@@ -83,6 +83,9 @@ BO_ 650 XCB_28A_VDC_A9: 8 VDC
  SG_ AliveCounter_28A : 51|4@0+ (1,0) [0|15] "" MMI
  SG_ CRC_28A : 63|8@0+ (1,0) [0|255] "" MMI
 
+BO_ 791 XCB_317_RearWindow_Cand: 8 Vector__XXX
+ SG_ HeatedRearWindow_Cand : 36|1@0+ (1,0) [0|1] "" MMI
+
 BO_ 967 XCB_3C7_IVI_Status: 8 MMI
  SG_ IVI_RefuseToSleep : 7|2@0+ (1,0) [0|3] "" MMI
  SG_ IVI_DisplayAvailability : 1|2@0+ (1,0) [0|3] "" MMI
@@ -132,6 +135,9 @@ BO_ 1136 XCB_470_DCDC_Cand: 7 HVAC
  SG_ ThermalTemp2_Raw : 31|8@0+ (1,0) [0|255] "" MMI
  SG_ DCDC_OutputCurrent_Cand : 39|8@0+ (0.05,-0.1) [0|12.65] "A" MMI
 
+BO_ 1137 XCB_471_Cruise_Cand: 8 Vector__XXX
+ SG_ CruiseControlActive_Cand : 31|1@0+ (1,0) [0|1] "" MMI
+
 BO_ 1138 XCB_472_Inverter_Cand: 8 Vector__XXX
  SG_ MotorSpeed_Cand : 4|12@0+ (1,0) [0|4095] "" MMI
 
@@ -162,6 +168,9 @@ BO_ 1339 XCB_53B_TIME_R1: 6 Vector__XXX
 
 BO_ 1380 XCB_564_METER_A106: 8 METER
  SG_ TripAvgCons_Cand188 : 31|11@0+ (0.1,0) [0|204.7] "kWh/100km" MMI
+
+BO_ 1384 XCB_568_DriveMode_Cand: 8 Vector__XXX
+ SG_ DriveMode_Cand : 7|8@0+ (1,0) [0|255] "" MMI
 
 BO_ 1443 XCB_5A3_HEVC_R104: 8 HEVC
  SG_ AuxConsumption_LastTrip : 11|12@0+ (1,0) [0|4095] "" MMI
@@ -219,6 +228,7 @@ BO_ 1466 XCB_5BA_BCM_A2: 5 BCM
 
 BO_ 1474 XCB_5C2_HVAC_R3: 8 HVAC
  SG_ ClimLeftTempSetpoint : 7|8@0+ (0.5,0) [0|127.5] "degC" MMI
+ SG_ AirflowMode_Cand : 23|8@0+ (1,0) [0|255] "" MMI
  SG_ ClimRightTempSetpoint : 15|8@0+ (0.5,0) [0|127.5] "degC" MMI
  SG_ ClimBlowerPct : 31|4@0+ (12.5,0) [0|100] "%" MMI
  SG_ ClimMode : 27|4@0+ (1,0) [0|15] "" MMI
@@ -396,6 +406,14 @@ CM_ BO_ 514 "E2E CRC-8 SAE-J1850 (poly 0x1D, xor 0x02) at byte 7 + SeqCounter at
 CM_ BO_ 650 "E2E CRC-8 SAE-J1850 (poly 0x1D, xor 0x7C) at byte 7 + AliveCounter at byte 6[3:0]. VehicleSpeed_Raw (bytes 4-5, 39|16, 0.01 km/h/bit) peaks at 46.82 km/h at t=335.3 in new.candump, matching the ~50 km/h drive; it mirrors 0x289 bytes 6-7. Wheel-speed raw values are ~1.87x vehicle speed, so the 0.01 wheel scaling is provisional.";
 CM_ BO_ 1086 "HVAC actuator status (compressor/PTC power), not a command. OVMS Zoe Ph2 V-CAN: byte 1[7:1] * 50 W = HVAC compressor power (500..3800 W in new.candump). The PTC field at 21|6 is scaled 250 W/bit after the Ariya OBD reference (DA 314F cabin PTC = x * 250 W); observed 250..6250 W.";
 CM_ BO_ 967 "IVI status frame, confirmed by Easylink_CAN_Waker2 C1A (rxIviId=0x3C7): refuse-to-sleep, display/audio availability, GPS reliability and satellite count. In new.candump it stays at B1 1C 00 00 00 48 26/28 00.";
+CM_ BO_ 1137 "Manual-marker candidate: 0x471 byte 3 bit 7 (0x01 -> 0xA1) changed when Cruise Control On/Off was marked in manual_marker.candump.";
+
+CM_ BO_ 791 "Manual-marker candidate: 0x317 byte 4 bit 4 (0x00 -> 0x10) followed Heated Window Back On/Off in manual_marker.candump.";
+
+CM_ BO_ 1384 "Manual-marker candidate: 0x568 byte 0 was 0x44 during Sport, 0x21 Eco, 0x2A Custom and 0x23 Comfort. The Sport markers occurred while 0x44 was already selected.";
+
+CM_ BO_ 1474 "manual_marker cross-check: 0x5C2 byte 2 carries airflow selection. 0x10=Foot, 0x20=Front, 0x80=Windshield in the marked airflow tests. Existing ClimMode/ClimBlowerPct fields are still provisional.";
+
 CM_ BO_ 1138 "Candidate motor speed: 12-bit field at start bit 4 of 0x472. It tracks vehicle speed with r=0.9999 (raw 568..3976 over the drive), but its fitted slope is 81.6 raw/km/h versus 74.7 for a 9.5:1 reduction and 2.12 m circumference. If the field is rpm, the implied ratio is about 10.4-10.8 or there is a ~0.9 scale/offset; no field in the 297-ID capture matched 74.7 exactly. 70 km/h full power remains compatible with this candidate: ~5,700 rpm and 160 kW -> 268 Nm.";
 CM_ BO_ 1790 "Candidate AC mains RMS voltage from the DDT4all charge session: 0x6FE bytes 3-4 (big endian) follow DDT Consolidated MainsRMSVoltage, e.g. raw 0x0680 = 229.5 V and 0x0670 = 228 V. Scale 0.1379 V/bit was fitted from 13 active-charge samples; the same field also correlates with the near-constant available charge power, so confirm on another charge session.";
 
@@ -450,6 +468,11 @@ CM_ BO_ 1737 "Confirmed: LBC Pack Summary (PackVoltage = 355.8 -> 355.9 V, match
 CM_ BO_ 1755 "Confirmed: HV_BatterySOH = 94.0% (0xBC * 0.5%)";
 
 VAL_ 1474 ClimMode 2 "Auto" 8 "Manual" ;
+VAL_ 1137 CruiseControlActive_Cand 0 "Off" 1 "On" ;
+VAL_ 1384 DriveMode_Cand 33 "Eco" 35 "Comfort" 42 "Custom" 68 "Sport" ;
+VAL_ 1474 AirflowMode_Cand 16 "Foot" 32 "Front" 128 "Windshield" ;
+VAL_ 791 HeatedRearWindow_Cand 0 "Off" 1 "On" ;
+
 VAL_ 1105 ParkingBrakeStatus 0 "Unknown_0" 1 "Released" 2 "Engaged" 3 "Unavailable" ;
 VAL_ 1146 GearDirection_Cand 1 "Forward" 4 "Reverse_or_Park" ;
 VAL_ 1105 DayNightBacklight 0 "Night_0" 1 "Day" 2 "Twilight" 3 "Night" ;

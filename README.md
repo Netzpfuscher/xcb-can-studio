@@ -208,7 +208,7 @@ The repository includes:
 | [`DOCUMENTATION.md`](DOCUMENTATION.md) | Reverse-engineering notes, marker analysis, signal scales, OVMS/Ariya cross-checks, gear-ratio validation, and open questions. |
 | [`DDT4ALL.md`](DDT4ALL.md) | DDT4all integration, API, virtual ECUs, and limitations. |
 
-The DBC currently contains **63 mapped messages**.
+The DBC currently contains **66 mapped messages**.
 
 The traces live in the git-ignored `workspace/` folder. The XCB DBC in that folder is explicitly tracked. The standalone decoder remains in the parent:
 

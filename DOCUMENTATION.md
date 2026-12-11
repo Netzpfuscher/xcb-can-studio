@@ -544,3 +544,25 @@ payload = json.loads(m.group(1))
 for value in payload["values"]:
     print(value["name"], value["value"], value["unit"], value["rawHex"])
 ```
+
+---
+
+## Manual marker cross-correlation (`manual_marker.candump`)
+
+`workspace/manual_marker.candump` contains 30 manually labelled events over 614 s (1,153,294 frames, 271 IDs). The clearest new mappings are:
+
+| Manual event | Candidate CAN field | Evidence |
+| :--- | :--- | :--- |
+| `Sport`, `Eco`, `Custom`, `Comfort` | `0x568` byte 0 | `0x44` during Sport, `0x21` Eco, `0x2A` Custom, `0x23` Comfort. |
+| `Cruise Control On` / `Off` | `0x471` byte 3, bit 7 | `0x01 → 0xA1` at Cruise On; back to `0x01` at Off. |
+| `Heated Window Back On` / `Off` | `0x317` byte 4, bit 4 | `0x00 → 0x10` when switched on, `0x10 → 0x00` when switched off. |
+| `Airflow Foot` / `Front` / `Windshield` | `0x5C2` byte 2 | `0x10` = Foot, `0x20` = Front, `0x80` = Windshield. |
+
+These are now in DBC v1.6 as `DriveMode_Cand`, `CruiseControlActive_Cand`, `HeatedRearWindow_Cand` and `AirflowMode_Cand`.
+
+Notes from the same capture:
+
+- `Charger on` / `Charger off` / `22kW Charging` corroborate the charging-related changes in `0x6FE`, `0x622`, `0x43E` and `0x470` already documented above.
+- `Heating Off` / `car on and heating` / `AC Max` change the HVAC climate fields (`0x5C2`, `0x611`, `0x43E`) but the manual labels are not fine-grained enough to assign separate AC/heat bits from this capture alone.
+- `Volume Up` / `Volume Down` did not produce a clear broadcast-CAN state change in the captured IDs; they are likely on the multimedia/steering-column side or are momentary events.
+- `Brake` and `Throttle Full` markers were too short/coarse for the 10 Hz capture to isolate a new field; use the existing `0x0AB` brake-pressure and `0x075` torque candidates for those.
