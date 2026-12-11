@@ -215,7 +215,7 @@ Comparing `workspace/older.candump` (`2026-12-07T14:36:30Z–14:36:52Z`, `22.675
 | **Avg Consumption** | `18.7 kWh/100km` | — | `18.8 kWh/100km` | `0x564` `TripAvgCons_Cand188` (`31\|11@0+ * 0.1`) |
 | **0x66F (`B0..B1`)** | `15441 -> 15442` (HVAC ON) | — | `23369 -> 23368` (HVAC OFF) | Disproves remaining kWh; likely HV isolation resistance (kOhm) |
 
-Also note: `0x0A8` (`STRG_A1` steering wheel angle), `0x534`, `0x020`, and `0x5FF` are active in `older.candump` (and `0x51E` multiplexes non-zero frames, `0x470` thermal channels climb `38->60` / `74->138` / `42->64`, and `0x667` shows active load ripple) while the vehicle is active with HVAC heating, whereas they go idle/absent in `trace_20261207_164812.asc`.
+Also note: `0x0A8` (`STRG_A1` steering wheel angle), `0x534`, `0x020`, and `0x5FF` are active in `older.candump` (and `0x51E` multiplexes non-zero frames, `0x470` changes during HVAC/DCDC load (later identified: byte 2 producer current, byte 4 DCDC current, byte 3 still unconfirmed), and `0x667` shows active load ripple) while the vehicle is active with HVAC heating, whereas they go idle/absent in `trace_20261207_164812.asc`.
 
 ---
 
@@ -496,6 +496,51 @@ It is added as `GearDirection_Cand`. It cannot distinguish P from R because both
 ## 7. Next Steps to Lock Down Remaining Candidate Signals
 
 To confirm the exact bit boundaries of the remaining unconfirmed signals (`0x5A3` / `0x564` consumption, `0x668` / `0x56A` HVAC setpoint, `0x0AB` steering angle, `0x439` odometer, gear selector, wheel-speed scaling, and charging power/current), record short targeted traces while changing one control at a time:
-1. **HVAC**: setpoint, fan speed, `AUTO` and heated-seat levels are now confirmed. Remaining items: `0x668` / `0x56A` setpoint candidates, air distribution/recirculation, and the thermal channels in `0x470`.
+1. **HVAC**: setpoint, fan speed, `AUTO` and heated-seat levels are now confirmed. Remaining items: `0x668` / `0x56A` setpoint candidates, air distribution/recirculation, and byte 3 of `0x470`.
 2. **Driving / Controls**: press brake, turn steering wheel left/right, cycle `P -> R -> N -> D -> B`, and accelerate gently to ~20–30 km/h. A steady 50 km/h cruise plus a full-throttle pull would calibrate `TotalDrivePowerPct` against known power and confirm the torque scaling.
 3. **Charging**: plug in AC/DC charging to light up HV current, charger power, and `0x66F` / `0x6C9` / `0x429` dynamics.
+
+---
+
+## DDT4all marker cross-correlation (ddt.candump)
+
+`workspace/ddt.candump` contains 116 machine-readable DDT4all markers from two ECUs over about 310 s:
+
+- `VC1CP010_7D00_9J0_CR1_V1.0` (`0x18DADAF1 → 0x18DAF1DA`) — 113 markers, mostly charging/14 V screens.
+- `RBMS_SCPU_AS00_6xx_V2.0` (`0x18DADCF1 → 0x18DAF1DC`) — 3 markers.
+
+The strongest direct links to broadcast CAN are:
+
+| DDT4all reading | CAN field | Evidence |
+| :--- | :--- | :--- |
+| `Producer current` | `0x470` byte 2 | Exactly 10/10 samples: `18,18,18,18,18,18,19,14,18,16 A` = `0x470#...12...`, `...13...`, `...0E...`, `...10...`. |
+| `Low voltage power supply current supply by DCDC` | `0x470` byte 4 | `byte4 - 2` matches 9/10 samples (`18,18,...,13,30,16 A`). Byte 4 is a DCDC current/load field, not a thermal temperature. |
+| `DCDC output current` | `0x470` byte 4 | About `0.05 * (byte4 - 2) A`: byte 20 → 0.90 A, 32 → 1.50 A, 18 → 0.80 A. |
+| `Consolidated MainsRMSVoltage` | `0x6FE` bytes 3–4 (big endian) | `0x0680/0x0670` track `229.5 → 228 V`; fitted scale `0.1379 V/bit` across 13 active-charge samples. The same field also tracks the nearly constant available charge power, so this is marked a candidate. |
+
+The DBC now contains:
+
+- `0x470` `DCDC_ProducerCurrent_A` and `DCDC_OutputCurrent_Cand`.
+- `0x6FE` `AC_MainsVoltage_Cand`.
+
+Cross-checks without a direct raw match:
+
+- DDT4all `State of charge` ≈ `58.98 %` / `User SOC` `59 %`; `0x429` `HV_SoC` reports `60 %` at the same time (0.5 %/bit, sampled at a different instant).
+- DDT4all `High voltage bus Battery side` `370.4 V` is consistent with `0x6C9` pack voltage around `370.3–370.6 V`, but the diagnostic ECU reports its own measurement.
+- DDT4all battery temperatures `22–24 °C` are consistent with `0x5DC`/`0x6C9` module temperatures (`23.5–25.5 °C`), again with sampling/offset differences.
+
+Not found as direct broadcast fields:
+
+- `ConsolidatedMainsRMSCurrent`, J1772 pilot frequency/duty/voltage, isolation impedance, and several DCDC/internal values do not map to a simple byte/word in this capture. Some are explicitly internal measurements; the VC1CP010 “send by CAN” variants are the ones that should be searched first.
+- `0x43E` changes with charging current, but its DBC meaning is HVAC compressor/PTC power, so it is not used as a charge-current mapping.
+- No exact match was found for the DDT4all `13.42 V` “Electrical Energy Management Battery Voltage”; `0x453` reports `12.5 V` at the same time, so this is an internal/derived measurement.
+
+Parsing markers:
+
+```python
+import json, re
+m = re.search(r"DDT4ALL_JSON (\{.*\}) \(", line)
+payload = json.loads(m.group(1))
+for value in payload["values"]:
+    print(value["name"], value["value"], value["unit"], value["rawHex"])
+```
