@@ -131,9 +131,9 @@ BO_ 1109 XCB_455_E2E_10Hz: 8 Vector__XXX
  SG_ AliveCounter_455 : 15|4@0+ (1,0) [0|15] "" MMI
 
 BO_ 1136 XCB_470_DCDC_Cand: 7 HVAC
- SG_ DCDC_ProducerCurrent_A : 23|8@0+ (1,0) [0|255] "A" MMI
+ SG_ DCDC_SecondaryCurrent_A : 23|8@0+ (1,0) [0|255] "A" MMI
  SG_ ThermalTemp2_Raw : 31|8@0+ (1,0) [0|255] "" MMI
- SG_ DCDC_OutputCurrent_Cand : 39|8@0+ (0.05,-0.1) [0|12.65] "A" MMI
+ SG_ DCDC_PrimaryCurrent_A : 39|8@0+ (0.05,-0.1) [0|12.65] "A" MMI
 
 BO_ 1137 XCB_471_Cruise_Cand: 8 Vector__XXX
  SG_ CruiseControlActive_Cand : 31|1@0+ (1,0) [0|1] "" MMI
@@ -172,52 +172,52 @@ BO_ 1380 XCB_564_METER_A106: 8 METER
 BO_ 1384 XCB_568_DriveMode_Cand: 8 Vector__XXX
  SG_ DriveMode_Cand : 7|8@0+ (1,0) [0|255] "" MMI
 
+BO_ 1441 XCB_5A1_LBC_Cells_91_95: 8 LBC
+ SG_ Cell_91_V : 7|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_92_V : 11|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_93_V : 31|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_94_V : 35|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_95_V : 55|12@0+ (0.001,2) [2|6.095] "V" MMI
+
 BO_ 1443 XCB_5A3_HEVC_R104: 8 HEVC
  SG_ AuxConsumption_LastTrip : 11|12@0+ (1,0) [0|4095] "" MMI
  SG_ VehicleRange_km : 31|8@0+ (1,0) [0|255] "km" MMI
  SG_ RangeTail_Raw : 47|16@0+ (1,0) [0|65535] "" MMI
 
-BO_ 1441 XCB_5A1_LBC_Cells_91_95: 8 LBC
- SG_ Cell_91_V : 7|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_92_V : 11|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_93_V : 31|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_94_V : 35|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_95_V : 55|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
-
 BO_ 1452 XCB_5AC_LBC_Cells_81_85: 8 LBC
- SG_ Cell_81_V : 7|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_82_V : 11|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_83_V : 31|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_84_V : 35|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_85_V : 55|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
+ SG_ Cell_81_V : 7|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_82_V : 11|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_83_V : 31|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_84_V : 35|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_85_V : 55|12@0+ (0.001,2) [2|6.095] "V" MMI
 
 BO_ 1453 XCB_5AD_LBC_Cells_86_90: 8 LBC
- SG_ Cell_86_V : 7|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_87_V : 11|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_88_V : 31|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_89_V : 35|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_90_V : 55|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
+ SG_ Cell_86_V : 7|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_87_V : 11|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_88_V : 31|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_89_V : 35|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_90_V : 55|12@0+ (0.001,2) [2|6.095] "V" MMI
 
 BO_ 1460 XCB_5B4_LBC_Cells_76_80: 8 LBC
- SG_ Cell_76_V : 7|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_77_V : 11|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_78_V : 31|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_79_V : 35|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_80_V : 55|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
+ SG_ Cell_76_V : 7|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_77_V : 11|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_78_V : 31|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_79_V : 35|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_80_V : 55|12@0+ (0.001,2) [2|6.095] "V" MMI
 
 BO_ 1461 XCB_5B5_LBC_Cells_71_75: 8 LBC
- SG_ Cell_71_V : 7|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_72_V : 11|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_73_V : 31|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_74_V : 35|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_75_V : 55|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
+ SG_ Cell_71_V : 7|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_72_V : 11|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_73_V : 31|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_74_V : 35|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_75_V : 55|12@0+ (0.001,2) [2|6.095] "V" MMI
 
 BO_ 1463 XCB_5B7_LBC_Cells_66_70: 8 LBC
- SG_ Cell_66_V : 7|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_67_V : 11|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_68_V : 31|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_69_V : 35|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_70_V : 55|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
+ SG_ Cell_66_V : 7|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_67_V : 11|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_68_V : 31|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_69_V : 35|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_70_V : 55|12@0+ (0.001,2) [2|6.095] "V" MMI
 
 BO_ 1466 XCB_5BA_BCM_A2: 5 BCM
  SG_ TirePressure_FL : 7|8@0+ (0.03,0) [0|7.65] "bar" MMI
@@ -236,50 +236,50 @@ BO_ 1474 XCB_5C2_HVAC_R3: 8 HVAC
  SG_ CabinTempCurrent : 63|8@0+ (0.5,-40) [-40|87.5] "degC" MMI
 
 BO_ 1481 XCB_5C9_LBC_Cells_61_65: 8 LBC
- SG_ Cell_61_V : 7|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_62_V : 11|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_63_V : 31|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_64_V : 35|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_65_V : 55|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
+ SG_ Cell_61_V : 7|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_62_V : 11|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_63_V : 31|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_64_V : 35|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_65_V : 55|12@0+ (0.001,2) [2|6.095] "V" MMI
 
 BO_ 1483 XCB_5CB_LBC_Cells_56_60: 8 LBC
- SG_ Cell_56_V : 7|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_57_V : 11|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_58_V : 31|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_59_V : 35|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_60_V : 55|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
+ SG_ Cell_56_V : 7|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_57_V : 11|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_58_V : 31|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_59_V : 35|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_60_V : 55|12@0+ (0.001,2) [2|6.095] "V" MMI
 
 BO_ 1484 XCB_5CC_LBC_Cells_51_55: 8 LBC
- SG_ Cell_51_V : 7|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_52_V : 11|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_53_V : 31|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_54_V : 35|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_55_V : 55|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
+ SG_ Cell_51_V : 7|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_52_V : 11|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_53_V : 31|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_54_V : 35|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_55_V : 55|12@0+ (0.001,2) [2|6.095] "V" MMI
 
 BO_ 1488 XCB_5D0_E2E_2Hz: 8 Vector__XXX
  SG_ CRC_5D0 : 7|8@0+ (1,0) [0|255] "" MMI
  SG_ AliveCounter_5D0 : 15|4@0+ (1,0) [0|15] "" MMI
 
 BO_ 1494 XCB_5D6_LBC_Cells_46_50: 8 LBC
- SG_ Cell_46_V : 7|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_47_V : 11|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_48_V : 31|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_49_V : 35|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_50_V : 55|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
+ SG_ Cell_46_V : 7|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_47_V : 11|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_48_V : 31|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_49_V : 35|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_50_V : 55|12@0+ (0.001,2) [2|6.095] "V" MMI
 
 BO_ 1495 XCB_5D7_LBC_Cells_41_45: 8 LBC
- SG_ Cell_41_V : 7|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_42_V : 11|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_43_V : 31|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_44_V : 35|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_45_V : 55|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
+ SG_ Cell_41_V : 7|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_42_V : 11|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_43_V : 31|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_44_V : 35|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_45_V : 55|12@0+ (0.001,2) [2|6.095] "V" MMI
 
 BO_ 1497 XCB_5D9_LBC_Cells_36_40: 8 LBC
- SG_ Cell_36_V : 7|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_37_V : 11|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_38_V : 31|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_39_V : 35|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_40_V : 55|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
+ SG_ Cell_36_V : 7|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_37_V : 11|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_38_V : 31|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_39_V : 35|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_40_V : 55|12@0+ (0.001,2) [2|6.095] "V" MMI
 
 BO_ 1500 XCB_5DC_LBC_ModTemps: 8 LBC
  SG_ BattModTemp_1 : 7|8@0+ (0.5,-40) [-40|87.5] "degC" MMI
@@ -292,63 +292,63 @@ BO_ 1500 XCB_5DC_LBC_ModTemps: 8 LBC
  SG_ BattModTemp_8 : 63|8@0+ (0.5,-40) [-40|87.5] "degC" MMI
 
 BO_ 1504 XCB_5E0_LBC_Cell_96: 2 LBC
- SG_ Cell_96_V : 7|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
+ SG_ Cell_96_V : 7|12@0+ (0.001,2) [2|6.095] "V" MMI
 
 BO_ 1508 XCB_5E4_BCM_A115: 8 BCM
  SG_ CRC_5E4 : 7|8@0+ (1,0) [0|255] "" MMI
  SG_ AliveCounter_5E4 : 15|4@0+ (1,0) [0|15] "" MMI
 
 BO_ 1514 XCB_5EA_LBC_Cells_31_35: 8 LBC
- SG_ Cell_31_V : 7|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_32_V : 11|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_33_V : 31|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_34_V : 35|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_35_V : 55|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
+ SG_ Cell_31_V : 7|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_32_V : 11|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_33_V : 31|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_34_V : 35|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_35_V : 55|12@0+ (0.001,2) [2|6.095] "V" MMI
 
 BO_ 1517 XCB_5ED_LBC_Cells_26_30: 8 LBC
- SG_ Cell_26_V : 7|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_27_V : 11|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_28_V : 31|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_29_V : 35|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_30_V : 55|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
+ SG_ Cell_26_V : 7|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_27_V : 11|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_28_V : 31|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_29_V : 35|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_30_V : 55|12@0+ (0.001,2) [2|6.095] "V" MMI
 
 BO_ 1520 XCB_5F0_LBC_Cells_21_25: 8 LBC
- SG_ Cell_21_V : 7|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_22_V : 11|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_23_V : 31|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_24_V : 35|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_25_V : 55|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
+ SG_ Cell_21_V : 7|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_22_V : 11|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_23_V : 31|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_24_V : 35|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_25_V : 55|12@0+ (0.001,2) [2|6.095] "V" MMI
 
 BO_ 1521 XCB_5F1_LBC_Cells_16_20: 8 LBC
- SG_ Cell_16_V : 7|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_17_V : 11|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_18_V : 31|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_19_V : 35|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_20_V : 55|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
+ SG_ Cell_16_V : 7|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_17_V : 11|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_18_V : 31|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_19_V : 35|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_20_V : 55|12@0+ (0.001,2) [2|6.095] "V" MMI
 
 BO_ 1522 XCB_5F2_LBC_Cells_11_15: 8 LBC
- SG_ Cell_11_V : 7|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_12_V : 11|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_13_V : 31|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_14_V : 35|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_15_V : 55|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
+ SG_ Cell_11_V : 7|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_12_V : 11|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_13_V : 31|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_14_V : 35|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_15_V : 55|12@0+ (0.001,2) [2|6.095] "V" MMI
 
 BO_ 1524 XCB_5F4_LBC_Cells_06_10: 8 LBC
- SG_ Cell_06_V : 7|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_07_V : 11|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_08_V : 31|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_09_V : 35|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_10_V : 55|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
+ SG_ Cell_06_V : 7|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_07_V : 11|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_08_V : 31|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_09_V : 35|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_10_V : 55|12@0+ (0.001,2) [2|6.095] "V" MMI
 
 BO_ 1526 XCB_5F6_HV_SoC_Mirror: 7 HEVC
  SG_ HV_SoC_Mirror5F6 : 23|8@0+ (0.5,0) [0|100] "%" MMI
 
 BO_ 1527 XCB_5F7_LBC_Cells_01_05: 8 LBC
- SG_ Cell_01_V : 7|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_02_V : 11|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_03_V : 31|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_04_V : 35|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
- SG_ Cell_05_V : 55|12@0+ (0.001,2.0) [2.0|6.095] "V" MMI
+ SG_ Cell_01_V : 7|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_02_V : 11|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_03_V : 31|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_04_V : 35|12@0+ (0.001,2) [2|6.095] "V" MMI
+ SG_ Cell_05_V : 55|12@0+ (0.001,2) [2|6.095] "V" MMI
 
 BO_ 1553 XCB_611_SeatHeating: 8 HVAC
  SG_ HeatedSeatLeftLevel : 31|4@0+ (1,-1) [0|3] "" MMI
@@ -380,11 +380,6 @@ BO_ 1647 XCB_66F_LBC_Misc: 8 LBC
 BO_ 1695 XCB_69F_VehicleID: 4 BCM
  SG_ VehicleID_Raw : 7|32@0+ (1,0) [0|4294967295] "" MMI
 
-CM_ BO_ 1695 "Anti-theft VIN seed, not the full VIN: take the last 7 VIN characters, reverse them, append hex F, then send as 4 big-endian bytes on 0x69F. VIN XXXXXXXXXX9706848 -> 9706848 -> 8486079 -> 84 86 07 9F, exactly the frame in new.candump (0x69F#8486079F).";
-
-BO_ 1790 XCB_6FE_Charger_Cand: 7 Vector__XXX
- SG_ AC_MainsVoltage_Cand : 31|16@0+ (0.1379,0) [0|563.8] "V" MMI
-
 BO_ 1737 XCB_6C9_LBC_PackSummary: 8 LBC
  SG_ BattTemp_Min : 7|8@0+ (0.5,-40) [-40|87.5] "degC" MMI
  SG_ BattTemp_MinIdx : 15|8@0+ (1,0) [0|255] "" MMI
@@ -395,6 +390,8 @@ BO_ 1737 XCB_6C9_LBC_PackSummary: 8 LBC
 BO_ 1755 XCB_6DB_HEVC_A111: 8 HEVC
  SG_ HV_BatterySOH : 23|8@0+ (0.5,0) [0|100] "%" MMI
 
+BO_ 1790 XCB_6FE_Charger_Cand: 7 Vector__XXX
+ SG_ AC_MainsVoltage_Cand : 31|16@0+ (0.1379,0) [0|563.8] "V" MMI
 
 CM_ "Megane E-Tech (XCB) Multimedia CAN DBC derived from trace_20261207_164812.asc and easylink-all.dbc";
 CM_ BO_ 116 "E2E CRC-8 SAE-J1850 (poly 0x1D, xor 0xFF) at byte 0 + 4-bit AliveCounter in byte 1[7:4]";
@@ -403,42 +400,34 @@ CM_ BO_ 168 "STRG_A1 Steering angle sensor (present when active in older.candump
 CM_ BO_ 171 "E2E CRC-8 SAE-J1850 (poly 0x1D, xor 0xC6) at byte 0 + 4-bit AliveCounter in byte 1[7:4]; BrakingPressure=25 in older.candump, 0 in trace_asc";
 CM_ BO_ 180 "E2E CRC-8 SAE-J1850 (poly 0x1D, xor 0x1D) at byte 0 + dual 12-bit accel channels";
 CM_ BO_ 514 "E2E CRC-8 SAE-J1850 (poly 0x1D, xor 0x02) at byte 7 + SeqCounter at byte 6[3:0]";
+CM_ BO_ 649 "E2E CRC-8 SAE-J1850 (poly 0x1D, xor 0x9D) at byte 0. Corrected wheel-speed layout: bytes 2-3 and 4-5 are rear wheel speeds, bytes 6-7 mirror VehicleSpeed_Raw (0x28A bytes 4-5). In new.candump both vehicle-speed fields peak at 46.8 km/h, matching the ~50 km/h drive. Wheel-speed raw values track vehicle speed but are ~1.87x larger; the 0.01 km/h/bit wheel scaling is still provisional.";
 CM_ BO_ 650 "E2E CRC-8 SAE-J1850 (poly 0x1D, xor 0x7C) at byte 7 + AliveCounter at byte 6[3:0]. VehicleSpeed_Raw (bytes 4-5, 39|16, 0.01 km/h/bit) peaks at 46.82 km/h at t=335.3 in new.candump, matching the ~50 km/h drive; it mirrors 0x289 bytes 6-7. Wheel-speed raw values are ~1.87x vehicle speed, so the 0.01 wheel scaling is provisional.";
-CM_ BO_ 1086 "HVAC actuator status (compressor/PTC power), not a command. OVMS Zoe Ph2 V-CAN: byte 1[7:1] * 50 W = HVAC compressor power (500..3800 W in new.candump). The PTC field at 21|6 is scaled 250 W/bit after the Ariya OBD reference (DA 314F cabin PTC = x * 250 W); observed 250..6250 W.";
-CM_ BO_ 967 "IVI status frame, confirmed by Easylink_CAN_Waker2 C1A (rxIviId=0x3C7): refuse-to-sleep, display/audio availability, GPS reliability and satellite count. In new.candump it stays at B1 1C 00 00 00 48 26/28 00.";
-CM_ BO_ 1137 "Manual-marker candidate: 0x471 byte 3 bit 7 (0x01 -> 0xA1) changed when Cruise Control On/Off was marked in manual_marker.candump.";
-
 CM_ BO_ 791 "Manual-marker candidate: 0x317 byte 4 bit 4 (0x00 -> 0x10) followed Heated Window Back On/Off in manual_marker.candump.";
-
-CM_ BO_ 1384 "Manual-marker candidate: 0x568 byte 0 was 0x44 during Sport, 0x21 Eco, 0x2A Custom and 0x23 Comfort. The Sport markers occurred while 0x44 was already selected.";
-
-CM_ BO_ 1474 "manual_marker cross-check: 0x5C2 byte 2 carries airflow selection. 0x10=Foot, 0x20=Front, 0x80=Windshield in the marked airflow tests. Existing ClimMode/ClimBlowerPct fields are still provisional.";
-
-CM_ BO_ 1138 "Candidate motor speed: 12-bit field at start bit 4 of 0x472. It tracks vehicle speed with r=0.9999 (raw 568..3976 over the drive), but its fitted slope is 81.6 raw/km/h versus 74.7 for a 9.5:1 reduction and 2.12 m circumference. If the field is rpm, the implied ratio is about 10.4-10.8 or there is a ~0.9 scale/offset; no field in the 297-ID capture matched 74.7 exactly. 70 km/h full power remains compatible with this candidate: ~5,700 rpm and 160 kW -> 268 Nm.";
-CM_ BO_ 1790 "Candidate AC mains RMS voltage from the DDT4all charge session: 0x6FE bytes 3-4 (big endian) follow DDT Consolidated MainsRMSVoltage, e.g. raw 0x0680 = 229.5 V and 0x0670 = 228 V. Scale 0.1379 V/bit was fitted from 13 active-charge samples; the same field also correlates with the near-constant available charge power, so confirm on another charge session.";
-
+CM_ BO_ 967 "IVI status frame, confirmed by Easylink_CAN_Waker2 C1A (rxIviId=0x3C7): refuse-to-sleep, display/audio availability, GPS reliability and satellite count. In new.candump it stays at B1 1C 00 00 00 48 26/28 00.";
 CM_ BO_ 1065 "Confirmed: HV_SoC=45.0% (0x5A * 0.5). BatteryNominalCap_Cand=60 (0x3C) needs verification. Byte 6 is a bidirectional power gauge centered at 100: 100 = 0 %, 200 = 100 % (full 160 kW), 0 = -100 %. In new.candump it reads 25..118 (-75..+18 %), with r=0.89 against v*a and r=0.81 against acceleration. A 70 km/h full-power observation puts the motor at ~5,228 rpm and 292 Nm, matching 160 kW / 300 Nm; a full-scale capture at 70 km/h would confirm raw 200.";
 CM_ BO_ 1076 "E2E CRC-8 SAE-J1850 (poly 0x1D, xor 0x28) at byte 0; bytes 2-3 change pseudo-randomly ~200ms (SecOC/token candidate)";
 CM_ BO_ 1081 "Odometer candidate shifted to bytes 1-4 (47097.87 km in ref trace) due to 6-byte DLC vs 8-byte Easylink DBC";
+CM_ BO_ 1086 "HVAC actuator status (compressor/PTC power), not a command. OVMS Zoe Ph2 V-CAN: byte 1[7:1] * 50 W = HVAC compressor power (500..3800 W in new.candump). The PTC field at 21|6 is scaled 250 W/bit after the Ariya OBD reference (DA 314F cabin PTC = x * 250 W); observed 250..6250 W.";
 CM_ BO_ 1105 "E2E CRC-8 SAE-J1850 (poly 0x1D, xor 0x67) at byte 1 + AliveCounter in byte 0[3:0]. ParkingBrakeStatus corrected from 33|2 (always 1) to 39|2: 2 = parked/parking brake engaged, 1 = released while driving. The start/end P transitions match the user's drive: parked -> reverse -> drive -> parked.";
 CM_ BO_ 1107 "E2E CRC-8 SAE-J1850 (poly 0x1D, xor 0xD9) at byte 0; Confirmed/DBC-matched 12V battery voltage in byte 3";
 CM_ BO_ 1109 "E2E CRC-8 SAE-J1850 (poly 0x1D, xor 0x06) at byte 0";
 CM_ BO_ 1136 "DDT4all cross-check from ddt.candump (VC1CP010 14V screen): byte 2 is exactly the DCDC producer current (10/10 samples: 18,18,18,18,18,18,19,14,18,16 A), not a thermal temperature. Byte 4 follows the DCDC output/load current; the DDT low-voltage current is byte4-2 (9/10, 18..13..30..16 A) and output current is ~0.05*(byte4-2) A (0.90/0.65/1.50/0.80 A). Byte 3 remains an unconfirmed thermal value.";
+CM_ BO_ 1137 "Manual-marker candidate: 0x471 byte 3 bit 7 (0x01 -> 0xA1) changed when Cruise Control On/Off was marked in manual_marker.candump.";
+CM_ BO_ 1138 "Candidate motor speed: 12-bit field at start bit 4 of 0x472. It tracks vehicle speed with r=0.9999 (raw 568..3976 over the drive), but its fitted slope is 81.6 raw/km/h versus 74.7 for a 9.5:1 reduction and 2.12 m circumference. If the field is rpm, the implied ratio is about 10.4-10.8 or there is a ~0.9 scale/offset; no field in the 297-ID capture matched 74.7 exactly. 70 km/h full power remains compatible with this candidate: ~5,700 rpm and 160 kW -> 268 Nm.";
 CM_ BO_ 1140 "E2E CRC-8 SAE-J1850 (poly 0x1D, xor 0x76) at byte 0";
 CM_ BO_ 1143 "E2E CRC-8 SAE-J1850 (poly 0x1D, xor 0x97) at byte 0";
 CM_ BO_ 1146 "E2E CRC-8 SAE-J1850 (poly 0x1D, xor 0x6B) at byte 0. GearDirection_Cand (byte 3): 1 while driving forward, 4 while reversing and when parked in P. It separates forward from reverse/park, but P and R are not distinguishable in this capture.";
 CM_ BO_ 1339 "TIME_R1 date/time frame, confirmed by the Easylink_CAN_Waker2 C1A profile and can_utils.cpp: hour 7|5, minute 15|6, year 23|10 (+2000), second 29|6, month 39|4, day 47|5. The earlier WakeUptimeSeconds interpretation was wrong.";
 CM_ BO_ 1380 "Candidate: TripAvgCons_Cand188 = 18.8 kWh/100km across bytes 3-4";
-CM_ BO_ 1443 "Confirmed via history.csv + older.candump: VehicleRange_km = 140 km (0x8C) in older.candump -> 133 km (0x85) in trace_asc";
-CM_ BO_ 1570 "DCDC_InputPower_Raw = 10..16 in older.candump vs 4 in trace_asc";
+CM_ BO_ 1384 "Manual-marker candidate: 0x568 byte 0 was 0x44 during Sport, 0x21 Eco, 0x2A Custom and 0x23 Comfort. The Sport markers occurred while 0x44 was already selected.";
 CM_ BO_ 1441 "LBC HV Battery Cell Voltages (5 cells x 12-bit BE, 1mV/bit + 2.0V). Reassigned from Easylink ID.";
+CM_ BO_ 1443 "Confirmed via history.csv + older.candump: VehicleRange_km = 140 km (0x8C) in older.candump -> 133 km (0x85) in trace_asc";
 CM_ BO_ 1452 "LBC HV Battery Cell Voltages (5 cells x 12-bit BE, 1mV/bit + 2.0V).";
 CM_ BO_ 1453 "LBC HV Battery Cell Voltages (5 cells x 12-bit BE, 1mV/bit + 2.0V).";
 CM_ BO_ 1460 "LBC HV Battery Cell Voltages (5 cells x 12-bit BE, 1mV/bit + 2.0V).";
 CM_ BO_ 1461 "LBC HV Battery Cell Voltages (5 cells x 12-bit BE, 1mV/bit + 2.0V).";
 CM_ BO_ 1463 "LBC HV Battery Cell Voltages (5 cells x 12-bit BE, 1mV/bit + 2.0V).";
 CM_ BO_ 1466 "TPMS Tire Pressures at 0.03 bar/bit (30 mbar/bit): FL=2.37, FR=2.31, RL=2.25, RR=2.25 bar";
-CM_ BO_ 649 "E2E CRC-8 SAE-J1850 (poly 0x1D, xor 0x9D) at byte 0. Corrected wheel-speed layout: bytes 2-3 and 4-5 are rear wheel speeds, bytes 6-7 mirror VehicleSpeed_Raw (0x28A bytes 4-5). In new.candump both vehicle-speed fields peak at 46.8 km/h, matching the ~50 km/h drive. Wheel-speed raw values track vehicle speed but are ~1.87x larger; the 0.01 km/h/bit wheel scaling is still provisional.";
 CM_ BO_ 1474 "Status broadcast from the HVAC ECU, not the switch command (the switch/panel request is not present on this captured V-CAN). Confirmed via new.candump markers and OVMS Zoe Ph2 V-CAN decoder: Left/Right setpoint 22.0 -> 22.5 degC (0x2C/0x2D) on Temp Up/Down. Byte 3 high nibble = ClimBlowerPct at 12.5 %/bit (2..5 -> 25..62.5 %; Fan Up/Down markers), low nibble 2=Auto / 8=Manual (HVAC Auto marker). Byte 7 = CabinTempCurrent 16.0 -> 28.0 degC over the drive (0.5 degC/bit, offset -40), corrected from the earlier 62|7 mapping.";
 CM_ BO_ 1481 "LBC HV Battery Cell Voltages (5 cells x 12-bit BE, 1mV/bit + 2.0V).";
 CM_ BO_ 1483 "LBC HV Battery Cell Voltages (5 cells x 12-bit BE, 1mV/bit + 2.0V).";
@@ -461,21 +450,23 @@ CM_ BO_ 1527 "LBC HV Battery Cell Voltages (5 cells x 12-bit BE, 1mV/bit + 2.0V)
 CM_ BO_ 1553 "Heated-seat status/feedback from the HVAC/BCM side, not the button command. The status appears 0.4-3 s after the marker; the command itself is not present on this V-CAN capture. New 1 Hz heated-seat status. Byte 3 high nibble = left level (1=off, 2=low, 3=medium, 4=high); low nibble = right level (2=off, 4=low, 6=medium, 8=high). Confirmed by new.candump markers 18-25.";
 CM_ BO_ 1558 "HV_SoC mirror (0x5A * 0.5 = 45.0%)";
 CM_ BO_ 1564 "ExteriorTemp_Cand = raw - 40 degC; changed from candidate to confirmed scale by the Ariya OBD reference (climate 744 4008 uses the same x - 40 scale). 0x2D -> 5 degC in new.candump.";
+CM_ BO_ 1570 "DCDC_InputPower_Raw = 10..16 in older.candump vs 4 in trace_asc";
 CM_ BO_ 1573 "New from OVMS Zoe Ph2 V-CAN: max HV charge/recuperation power = 12-bit field (byte 4 low nibble + byte 5) * 0.1 kW; observed 86.8 kW. BMS_OperatingType = byte 4 high nibble (2=AC charge, 5=driving, 7/9=DC charge); new.candump is driving (5).";
 CM_ BO_ 1640 "Candidate: ClimSetpoint_Cand = 22.0 degC (0x7C * 0.5 - 40) in reference trace";
 CM_ BO_ 1647 "15441->15442 in older.candump (HVAC heating ON) vs 23369->23368 in trace_asc (HVAC OFF); likely HV isolation resistance (kOhm) or similar";
+CM_ BO_ 1695 "Anti-theft VIN seed, not the full VIN: take the last 7 VIN characters, reverse them, append hex F, then send as 4 big-endian bytes on 0x69F. VIN XXXXXXXXXX9706848 -> 9706848 -> 8486079 -> 84 86 07 9F, exactly the frame in new.candump (0x69F#8486079F).";
 CM_ BO_ 1737 "Confirmed: LBC Pack Summary (PackVoltage = 355.8 -> 355.9 V, matches 96-cell sum 355.81 V; Min/Max temps 11.5/12.5 degC). OVMS Zoe Ph2 decodes HV battery current from this ID at start bit 53 (13 bits, 0.125 A/bit, offset -500, sign inverted), but new.candump/Megane has bytes 6-7 = 00 00, so the current field is not populated here. Pack voltage sags to 348.4 V under acceleration and rises to 359.3 V under regen (r=-0.96 against v*a), so it remains the best available current proxy.";
 CM_ BO_ 1755 "Confirmed: HV_BatterySOH = 94.0% (0xBC * 0.5%)";
+CM_ BO_ 1790 "Candidate AC mains RMS voltage from the DDT4all charge session: 0x6FE bytes 3-4 (big endian) follow DDT Consolidated MainsRMSVoltage, e.g. raw 0x0680 = 229.5 V and 0x0670 = 228 V. Scale 0.1379 V/bit was fitted from 13 active-charge samples; the same field also correlates with the near-constant available charge power, so confirm on another charge session.";
 
-VAL_ 1474 ClimMode 2 "Auto" 8 "Manual" ;
+VAL_ 791 HeatedRearWindow_Cand 0 "Off" 1 "On" ;
+VAL_ 1105 DayNightBacklight 0 "Night_0" 1 "Day" 2 "Twilight" 3 "Night" ;
+VAL_ 1105 ParkingBrakeStatus 0 "Unknown_0" 1 "Released" 2 "Engaged" 3 "Unavailable" ;
 VAL_ 1137 CruiseControlActive_Cand 0 "Off" 1 "On" ;
+VAL_ 1146 GearDirection_Cand 1 "Forward" 4 "Reverse_or_Park" ;
 VAL_ 1384 DriveMode_Cand 33 "Eco" 35 "Comfort" 42 "Custom" 68 "Sport" ;
 VAL_ 1474 AirflowMode_Cand 16 "Foot" 32 "Front" 128 "Windshield" ;
-VAL_ 791 HeatedRearWindow_Cand 0 "Off" 1 "On" ;
-
-VAL_ 1105 ParkingBrakeStatus 0 "Unknown_0" 1 "Released" 2 "Engaged" 3 "Unavailable" ;
-VAL_ 1146 GearDirection_Cand 1 "Forward" 4 "Reverse_or_Park" ;
-VAL_ 1105 DayNightBacklight 0 "Night_0" 1 "Day" 2 "Twilight" 3 "Night" ;
+VAL_ 1474 ClimMode 2 "Auto" 8 "Manual" ;
 VAL_ 1553 HeatedSeatLeftLevel 0 "Off" 1 "Low" 2 "Medium" 3 "High" ;
 VAL_ 1553 HeatedSeatRightLevel 0 "Off" 1 "Low" 2 "Medium" 3 "High" ;
 VAL_ 1573 BMS_OperatingType 2 "AC_Charge" 5 "Driving" 7 "DC_Charge" 9 "DC_Charge_2" ;
