@@ -11,7 +11,7 @@ This directory contains the XCB analysis documentation; the DBC definition lives
 | `workspace/trace_20261207_164812.asc` | Vector ASC v8.5.0 trace (`12.555 s`, `24,578` standard 11-bit `Rx` frames, `267` unique CAN IDs, ~`1,958 frames/s`). Note: the `Mon Dec 07 2026` header timestamp comes from the logging tool clock, not the vehicle. |
 | `workspace/new.candump` | 734 s / 1,540,556-frame drive capture (`297` IDs) with 25 markers: temp up/down, steer left/right, fan up/down, HVAC Auto, and heated-seat levels. Used to confirm the climate/seat signals below. |
 | `workspace/easylink-all.dbc` | Reference DBC from the older Renault Easylink CSM telegram table (`265` messages, all raw `scale=1, offset=0`, no units/`VAL_`). |
-| `workspace/megane-etech-xcb.dbc` | New XCB-specific Vector DBC with verified/candidate scalings, units, E2E CRC/counter fields, and reassigned LBC battery cell frames (`61` mapped messages covering confirmed & candidate XCB signals). |
+| `workspace/megane-etech-xcb.dbc` | New XCB-specific Vector DBC with verified/candidate scalings, units, E2E CRC/counter fields, and reassigned LBC battery cell frames (`62` mapped messages covering confirmed & candidate XCB signals). |
 | `../decode_xcb.py` | Pure Python 3 (stdlib-only) decoder supporting Vector `.asc` and Linux `candump` logs, DBC decoding, E2E CRC-8 verification, filtering, CSV export, and JSON export. |
 | `DOCUMENTATION.md` | This document (inside `xcb-can-studio/`). |
 
@@ -429,6 +429,33 @@ On an 11-bit CAN frame the ID does not identify the source, so direction cannot 
 For the seat button specifically, **only the status is visible**: `0x611` is the feedback frame, and there is no immediate switch-command frame in this capture. The button is probably handled on a private LIN/body-CAN segment, or the request is not broadcast on the V-CAN we recorded.
 
 Likewise, `0x5C2` is labelled as an HVAC ECU message in the DBC and its values latch as actuator state, so it is best treated as the **status/feedback** side. A real HVAC panel request would have to come from a different node/bus. To capture actual commands, the M-CAN/EXT-CAN side or the body/LIN bus would need to be recorded; a DDT4all actuator test would also show the request/response pair directly.
+
+---
+
+### Motor-speed search from the gear ratio
+
+Back-calculation from vehicle speed:
+
+```text
+motor_rpm = speed_kmh × (1000 / 60) / 2.12 × 9.5
+          = speed_kmh × 74.7
+```
+
+At the drive's maximum `46.6 km/h`, that predicts about **3,479 rpm**.
+
+Scanning every 8/12/16-bit field in all 297 IDs for a linear fit against speed found one clear candidate:
+
+| Field | Correlation | Fitted raw slope | Range |
+| :--- | ---: | ---: | ---: |
+| `0x472` start bit `4`, 12 bits | `r = 0.99990` | `81.6` raw/km/h | `568..3976` |
+
+The candidate is now `MotorSpeed_Cand` in the DBC. It is not an exact 74.7-slope match:
+
+- if the raw field is rpm, the implied reduction is roughly **10.4–10.8:1**, not 9.5:1;
+- alternatively the field has a scale factor of roughly **0.9** relative to motor rpm;
+- the 70 km/h full-power observation still fits: at ~5,700 rpm, 160 kW corresponds to about **268 N·m**.
+
+The other fields in `0x472` are harmonics/subsets of the same data (slopes around `50.7`, `163.2`, etc.), not independent matches. No field in this capture produced the exact 74.7 slope.
 
 ---
 
