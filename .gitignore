@@ -2,3 +2,4 @@
 ecu_def/
 workspace/*
 !workspace/README.txt
+!workspace/megane-etech-xcb.dbc
