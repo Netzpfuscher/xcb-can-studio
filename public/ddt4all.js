@@ -312,7 +312,11 @@ function scanFitCell(row) {
     ? `Diag ${row.identity.diagVersion} · ${row.identity.supplier} · Soft ${row.identity.soft} · Version ${row.identity.version}`
     : "";
   if (kind === "exact") {
-    return `<span class="ddt-pill exact" title="${escapeHtml(info)}">Exact</span>`;
+    const count = Number(row.exactGroupSize) || 1;
+    const title = count > 1
+      ? `${info} · ${count} definitions at this address share this identity (cumulative autoidents)`
+      : info;
+    return `<span class="ddt-pill exact" title="${escapeHtml(title)}">Exact${count > 1 ? ` (${count})` : ""}</span>`;
   }
   if (kind === "approximate") {
     return `<span class="ddt-pill approx" title="${escapeHtml(`${info} · definition ${row.definitionVersion || "?"}`)}">~Approx</span>`;
@@ -525,6 +529,7 @@ async function startScan() {
               matchKind: match.matchKind,
               definitionVersion: match.definitionVersion,
               matchDelta: match.delta,
+              exactGroupSize: exact.length,
             });
           }
           // Keep the other same-address definitions available behind the
@@ -546,7 +551,10 @@ async function startScan() {
         }
 
         if (exact.length) {
-          log("ok", `Found ${target.txIdHex} → ${target.rxIdHex}: ${exact.length} exact version match(es)`);
+          log(
+            exact.length > 1 ? "warn" : "ok",
+            `Found ${target.txIdHex} → ${target.rxIdHex}: ${exact.length} exact version match(es)${exact.length > 1 ? " (definitions share cumulative autoidents; choose the right variant)" : ""}`
+          );
         } else if (approximate.length) {
           log("warn", `Found ${target.txIdHex} → ${target.rxIdHex}: only an approximate version match`);
         } else if (identity) {
@@ -561,7 +569,7 @@ async function startScan() {
       if (el.scanProgressText) {
         const visible = visibleScanResults();
         const hidden = state.scanResults.length - visible.length;
-        el.scanProgressText.textContent = `Scanning ${completed}/${total} address pairs · ${visible.length} matching ECU definition(s)${hidden ? ` · ${hidden} other version(s) hidden` : ""}...`;
+        el.scanProgressText.textContent = `Scanning ${completed}/${total} address pairs · ${visible.length} ECU definition candidate(s)${hidden ? ` · ${hidden} other version(s) hidden` : ""}...`;
       }
       setScanBadge(`Scanning ${completed}/${total}`, "info");
     }
@@ -578,14 +586,14 @@ async function startScan() {
       }
     } else {
       const visible = visibleScanResults();
-      const uniqueEcus = new Set(visible.map((entry) => entry.href)).size;
+      const uniqueEcus = new Set(visible.filter((entry) => entry.href).map((entry) => entry.href)).size;
       const uniqueAddresses = new Set(state.scanResults.map((entry) => `${entry.txIdHex}:${entry.rxIdHex}`)).size;
       const hidden = state.scanResults.length - visible.length;
       setScanBadge(`Found ${uniqueAddresses} ECU${uniqueAddresses === 1 ? "" : "s"}`, uniqueAddresses ? "ok" : "warn");
       if (el.scanProgressText) {
-        el.scanProgressText.textContent = `Scan complete in ${elapsed}s · ${uniqueAddresses} responding address pair(s) · ${uniqueEcus} matching ECU definition(s)${hidden ? ` · ${hidden} non-matching hidden` : ""}${probeErrors ? ` · ${probeErrors} probe error(s)` : ""}.`;
+        el.scanProgressText.textContent = `Scan complete in ${elapsed}s · ${uniqueAddresses} responding address pair(s) · ${uniqueEcus} exact/approximate ECU definition candidate(s)${hidden ? ` · ${hidden} other version(s) hidden` : ""}${probeErrors ? ` · ${probeErrors} probe error(s)` : ""}.`;
       }
-      log(uniqueEcus ? "ok" : "warn", `ECU scan complete: ${uniqueAddresses} responding address pair(s), ${uniqueEcus} matching ECU definition(s) shown in ${elapsed}s.`);
+      log(uniqueEcus ? "ok" : "warn", `ECU scan complete: ${uniqueAddresses} responding address pair(s), ${uniqueEcus} ECU definition candidate(s) shown in ${elapsed}s.`);
       if (probeErrors) log("warn", `${probeErrors} scan probe(s) failed (first: ${firstProbeError}).`);
     }
   } catch (err) {

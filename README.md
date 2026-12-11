@@ -178,7 +178,7 @@ The view is split into three subviews:
 Features:
 
 - DDT4all car/project names and CAN ECU filtering.
-- ECU scan across registered 11-bit and 29-bit request/response pairs, including identification by diagnostic version, supplier, software and version (`22 F1 A0/F1 8A/F1 94/F1 95`, with `10 C0`/`21 80` fallback).
+- ECU scan across registered 11-bit and 29-bit request/response pairs, including identification by diagnostic version, supplier, software and version (`22 F1 A0/F1 8A/F1 94/F1 95`, with `10 C0`/`21 80` fallback). Multiple exact rows can occur where `ecu.zip` definitions share cumulative autoidents; the UI labels them `Exact (N)`.
 - Session start with DDT4all presend commands and a server-side 2 s `TesterPresent` keepalive.
 - Classic CAN and CAN-FD ISO-TP.
 - Layout rendering with labels, images, display cells, units, write inputs, buttons, and confirmation for non-read-only services.

@@ -825,7 +825,8 @@
                   A negative UDS response still counts as a found ECU. When <strong>Identify versions</strong> is enabled, the scan also reads
                   <code>22 F1 A0</code>, <code>22 F1 8A</code>, <code>22 F1 94</code> and <code>22 F1 95</code> and matches the real ECU against
                   the DDT4all <code>autoidents</code>; <code>10 C0</code>/<code>21 80</code> is used as fallback. Select a result to load that
-                  ECU definition and open its Layout.
+                  ECU definition and open its Layout. Multiple <strong>Exact</strong> rows at one address can be normal: some DDT4all definitions
+                  list cumulative software versions, so more than one file may cover the same ECU identity.
                 </p>
                 <div id="ddtScanProgressText" class="ddt-scan-progress">Select a car, then click <strong>Scan ECUs</strong>.</div>
                 <div class="busload-track"><div id="ddtScanProgressBar" class="busload-fill" style="width:0%;background:var(--accent);"></div></div>

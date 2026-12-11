@@ -141,7 +141,7 @@ test("the Virtual adapter exposes emulated ECUs to scan, probe and read", async 
   assert.equal(identify.status, 200);
   const identifyBody = await identify.json();
   assert.equal(identifyBody.identification.ok, true);
-  assert.equal(identifyBody.identity.diagVersion, "91");
+  assert.equal(identifyBody.identity.diagVersion, "145");
   assert.ok(identifyBody.identity.supplier.includes("CONTINENTAL"));
   assert.ok(identifyBody.matches.some((match) => match.matchKind === "exact"));
 

@@ -106,7 +106,7 @@ public/ddt4all.js  ◄── JSON APIs ──────────┘
 | `lib/ddt4all/catalog.js` | `db.json` / project names / ECU metadata / layout index / screen-specific request subsets / request explorer / graphics. |
 | `lib/ddt4all/service.js` | Serialized diagnostic request execution, session start/stop, tester-present keepalive, ECU identification (version/supplier/soft/version DIDs), error/NRC mapping. |
 | `lib/ddt4all/ecuIdentity.js` | DDT4all-compatible identification parsing and `autoidents` matching (exact prefix match plus closest approximate version). |
-| `lib/ddt4all/virtualEcus.js` | DDT4all-aware virtual ECU responder: synthetic values, identification DIDs from the definition's first `autoident`, write/read state reflection and the standard OBD-II ECM. |
+| `lib/ddt4all/virtualEcus.js` | DDT4all-aware virtual ECU responder: synthetic values, identification DIDs from the definition's newest (last) `autoident`, write/read state reflection and the standard OBD-II ECM. |
 | `lib/virtualBus.js` | In-process host ↔ virtual-ECU bus used by the Virtual adapter. |
 | `lib/ddt4all/projects.json` | Derived `project code → friendly car name` mapping from DDT4all's `projects.json` (184 entries). |
 | `lib/ddt4all/addressing.json` | Derived DDT4all project addressing maps (`dnat`/`snat`/`dnat_ext`/`snat_ext`) used to build ECU scan targets without reading every ECU definition. |
@@ -192,7 +192,7 @@ The DDT4all virtual ECUs are generated from the definitions in the installed `ec
 1. Open **Adapter Setup & Live → Virtual CANable 2.5 Simulator** and connect/start the adapter in **Normal** mode.
 2. Open **Tools → DDT4all Diagnostics → Connection & ECU Scan**. The adapter metadata lists the attached virtual ECUs.
 3. Click **Scan ECUs**. The six virtual address pairs respond and their matching ECU rows carry a **Virtual** badge.
-   By default, a responding virtual address shows only the **exact version that is emulated**. Enable **Show non-matching ECUs** to list every other DDT4all version stored at that address and choose one manually.
+   The virtual ECU reports the **newest (last) autoident** of its definition. This normally yields one exact match, but shared/cumulative autoidents in `ecu.zip` can still produce several exact definitions at one address. Enable **Show non-matching ECUs** to list every other DDT4all version stored at that address and choose one manually.
 4. Select a **Virtual** result to load that ECU definition and open **Layout**. Start the session and the layout values update from the emulated ECU.
 
 > Only the exact ECU definitions listed above are fully emulated. Other variants stored at the same address can be selected, but the virtual ECU may not understand their request bytes. Prefer the row marked **Virtual**. The virtual bus must be in Normal or loopback mode; Silent mode blocks transmissions.
@@ -206,7 +206,7 @@ The DDT4all virtual ECUs are generated from the definitions in the installed `ec
 - `ecu.zip` is read in place; no files are extracted to disk.
 - ECU version matching depends on the definition's `autoidents`. Definitions with no `autoidents` can only be shown as **Unverified** after an address response; the scan cannot prove that they fit.
 - KWP2000/ISO8/DoIP ECUs are outside this UI's executable path and are not version-matched here.
-- The scan shows every exact `autoidents` match at an address. DDT4all itself stops at its first exact match.
+- The scan shows every exact `autoidents` match at an address. Multiple exact rows are expected when several definition files declare the same or cumulative software versions. For example, the three `FrontCamera_SUV_SW7p2` files contain the same autoidents, and the later audio/RBMS/ESC files repeat earlier versions in their lists. DDT4all itself stops at its first exact match, which hides the ambiguity rather than resolving it.
 
 ---
 
