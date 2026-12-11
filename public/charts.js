@@ -1,7 +1,7 @@
 // High-DPI Canvas Time-Series Chart, Sparkline, and SVG Radial Gauges
 
 export class TimeSeriesChart {
-  constructor(canvas, tooltipEl) {
+  constructor(canvas, tooltipEl, options = {}) {
     this.canvas = canvas;
     this.ctx = canvas.getContext("2d");
     this.tooltipEl = tooltipEl;
@@ -12,21 +12,120 @@ export class TimeSeriesChart {
     this.cursorT = null;
     this.normalized = false;
     this.hoverX = null;
+    this.drag = null;
+    this.selection = null;
+    this.onZoom = options.onZoom || null;
+    this.onSeek = options.onSeek || null;
+    this.onResetZoom = options.onResetZoom || null;
 
     this._bindEvents();
   }
 
+  _plotMetrics() {
+    const rect = this.canvas.getBoundingClientRect();
+    const padL = 58;
+    const padR = 18;
+    const padT = 18;
+    const padB = 30;
+    return {
+      rect,
+      padL,
+      padR,
+      padT,
+      padB,
+      plotW: Math.max(1, rect.width - padL - padR),
+      plotH: Math.max(1, rect.height - padT - padB),
+    };
+  }
+
+  _timeAtX(clientX, metrics = this._plotMetrics()) {
+    const ratio = Math.max(0, Math.min(1, (clientX - metrics.rect.left - metrics.padL) / metrics.plotW));
+    return this.tMin + ratio * (this.tMax - this.tMin);
+  }
+
   _bindEvents() {
-    this.canvas.addEventListener("mousemove", (e) => {
-      const rect = this.canvas.getBoundingClientRect();
-      this.hoverX = e.clientX - rect.left;
+    const canvas = this.canvas;
+
+    canvas.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      const m = this._plotMetrics();
+      const x = e.clientX - m.rect.left;
+      if (x < m.padL || x > m.padL + m.plotW) return;
+      this.drag = {
+        pointerId: e.pointerId,
+        startX: Math.max(m.padL, Math.min(m.padL + m.plotW, x)),
+        currentX: Math.max(m.padL, Math.min(m.padL + m.plotW, x)),
+        startT: this._timeAtX(x, m),
+        moved: false,
+      };
+      this.selection = null;
+      this.hoverX = this.drag.startX;
+      if (this.tooltipEl) this.tooltipEl.style.display = "none";
+      try { canvas.setPointerCapture(e.pointerId); } catch {}
       this.draw();
-      this._updateTooltip(e.clientX, e.clientY, rect);
+      e.preventDefault();
     });
-    this.canvas.addEventListener("mouseleave", () => {
+
+    canvas.addEventListener("pointermove", (e) => {
+      const m = this._plotMetrics();
+      const x = e.clientX - m.rect.left;
+      this.hoverX = this.drag ? Math.max(m.padL, Math.min(m.padL + m.plotW, x)) : x;
+
+      if (this.drag) {
+        const x2 = Math.max(m.padL, Math.min(m.padL + m.plotW, x));
+        this.drag.currentX = x2;
+        if (Math.abs(x2 - this.drag.startX) > 6) this.drag.moved = true;
+        this.selection = { startX: this.drag.startX, currentX: x2 };
+        if (this.tooltipEl) this.tooltipEl.style.display = "none";
+        this.draw();
+        e.preventDefault();
+        return;
+      }
+
+      this.draw();
+      this._updateTooltip(e.clientX, e.clientY, m.rect);
+    });
+
+    const finishDrag = (e) => {
+      if (!this.drag || (e.pointerId !== undefined && e.pointerId !== this.drag.pointerId)) return;
+      const m = this._plotMetrics();
+      const x = Math.max(m.padL, Math.min(m.padL + m.plotW, e.clientX - m.rect.left));
+      const startT = this.drag.startT;
+      const endT = this._timeAtX(x, m);
+      const moved = this.drag.moved || Math.abs(x - this.drag.startX) > 6;
+      this.drag = null;
+      this.selection = null;
+      this.hoverX = x;
+      try { canvas.releasePointerCapture(e.pointerId); } catch {}
+      this.draw();
+
+      if (moved) {
+        const t1 = Math.min(startT, endT);
+        const t2 = Math.max(startT, endT);
+        if (t2 - t1 >= 0.02 && this.onZoom) this.onZoom(t1, t2);
+        else if (this.onSeek) this.onSeek(endT);
+      } else if (this.onSeek) {
+        this.onSeek(endT);
+      }
+    };
+
+    canvas.addEventListener("pointerup", finishDrag);
+    canvas.addEventListener("pointercancel", () => {
+      this.drag = null;
+      this.selection = null;
+      this.draw();
+    });
+    canvas.addEventListener("pointerleave", () => {
+      if (this.drag) return;
       this.hoverX = null;
       if (this.tooltipEl) this.tooltipEl.style.display = "none";
       this.draw();
+    });
+    canvas.addEventListener("dblclick", (e) => {
+      e.preventDefault();
+      this.drag = null;
+      this.selection = null;
+      if (this.onResetZoom) this.onResetZoom();
     });
   }
 
@@ -275,6 +374,26 @@ export class TimeSeriesChart {
       ctx.moveTo(this.hoverX, padT);
       ctx.lineTo(this.hoverX, padT + plotH);
       ctx.stroke();
+    }
+
+    // Drag-to-zoom selection
+    if (this.selection) {
+      const x1 = Math.max(padL, Math.min(w - padR, Math.min(this.selection.startX, this.selection.currentX)));
+      const x2 = Math.max(padL, Math.min(w - padR, Math.max(this.selection.startX, this.selection.currentX)));
+      if (x2 - x1 >= 1) {
+        ctx.fillStyle = "rgba(56, 189, 248, 0.16)";
+        ctx.fillRect(x1, padT, x2 - x1, plotH);
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.75)";
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.moveTo(x1, padT);
+        ctx.lineTo(x1, padT + plotH);
+        ctx.moveTo(x2, padT);
+        ctx.lineTo(x2, padT + plotH);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
     }
 
     ctx.restore();

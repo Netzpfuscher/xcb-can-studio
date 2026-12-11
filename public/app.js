@@ -80,6 +80,7 @@ const state = {
   speed: 1.0,
   windowSec: "5",
   customWindowSec: 15,
+  chartZoom: null,
   loop: true,
   lastRafTs: null,
   normalizedChart: false,
@@ -140,6 +141,8 @@ const el = {
   chartModeBadge: document.getElementById("chartModeBadge"),
   chkNormalize: document.getElementById("chkNormalize"),
   btnClearChart: document.getElementById("btnClearChart"),
+  btnResetZoom: document.getElementById("btnResetZoom"),
+  chartZoomBadge: document.getElementById("chartZoomBadge"),
   btnPresetGauges: document.getElementById("btnPresetGauges"),
   btnClearGauges: document.getElementById("btnClearGauges"),
   gaugesGrid: document.getElementById("gaugesGrid"),
@@ -295,7 +298,11 @@ const el = {
   shortcutsTableBody: document.getElementById("shortcutsTableBody"),
 };
 
-const chart = new TimeSeriesChart(el.mainChart, el.chartTooltip);
+const chart = new TimeSeriesChart(el.mainChart, el.chartTooltip, {
+  onZoom: handleChartZoom,
+  onSeek: handleChartSeek,
+  onResetZoom: () => resetChartZoom(),
+});
 
 // ---------------------------------------------------------------------------
 // Initialization & Independent File Loading
@@ -391,6 +398,8 @@ function applyTraceText(text, name, fileInfo = null) {
   }
 
   state.isPlaying = false;
+  state.chartZoom = null;
+  updateChartZoomUi();
   el.btnPlayPause.textContent = "Play";
   state.simTime = state.trace.tEnd;
   el.timelineSlider.min = String(state.trace.tStart);
@@ -938,22 +947,96 @@ function getActiveWindowDurationSec() {
   return Math.max(0.5, Number(state.windowSec) || 5);
 }
 
+function clampChartTime(t) {
+  if (!state.trace) return 0;
+  return Math.max(state.trace.tStart, Math.min(state.trace.tEnd, Number(t) || 0));
+}
+
+function updateChartZoomUi() {
+  if (!el.chartZoomBadge || !el.btnResetZoom) return;
+  const active = Boolean(state.chartZoom);
+  el.chartZoomBadge.style.display = active ? "inline-flex" : "none";
+  el.btnResetZoom.disabled = !active;
+  if (active) {
+    el.chartZoomBadge.textContent = `ZOOM ${(state.chartZoom.tMax - state.chartZoom.tMin).toFixed(2)}s`;
+  }
+}
+
+function resetChartZoom(render = true) {
+  state.chartZoom = null;
+  updateChartZoomUi();
+  if (render) renderChartAndGauges();
+}
+
+function handleChartZoom(t1, t2) {
+  if (!state.trace || state.liveHwMode) return;
+  const a = clampChartTime(Math.min(t1, t2));
+  const b = clampChartTime(Math.max(t1, t2));
+  if (b - a < 0.02) {
+    handleChartSeek(b);
+    return;
+  }
+  state.chartZoom = { tMin: a, tMax: b };
+  state.isPlaying = false;
+  el.btnPlayPause.textContent = "Play";
+  state.simTime = b;
+  el.timelineSlider.value = String(state.simTime);
+  updateTimeReadout();
+  renderChartAndGauges();
+  renderBatteryMap();
+}
+
+function handleChartSeek(t) {
+  if (!state.trace || state.liveHwMode) return;
+  state.isPlaying = false;
+  el.btnPlayPause.textContent = "Play";
+  state.simTime = clampChartTime(t);
+  el.timelineSlider.value = String(state.simTime);
+  updateTimeReadout();
+  renderChartAndGauges();
+  renderBatteryMap();
+}
+
 function renderChartAndGauges() {
   if (!state.trace) return;
 
-  const tMax = state.simTime;
-  const winSec = getActiveWindowDurationSec();
-  const tMin = winSec === null ? state.trace.tStart : Math.max(state.trace.tStart, tMax - winSec);
+  let tMin;
+  let tMax;
+  if (state.chartZoom && !state.liveHwMode) {
+    tMin = clampChartTime(state.chartZoom.tMin);
+    tMax = clampChartTime(state.chartZoom.tMax);
+    if (tMax <= tMin) tMax = Math.min(state.trace.tEnd, tMin + 0.1);
+  } else {
+    tMax = state.simTime;
+    const winSec = getActiveWindowDurationSec();
+    tMin = winSec === null ? state.trace.tStart : Math.max(state.trace.tStart, tMax - winSec);
+  }
+  updateChartZoomUi();
 
   const series = state.chartSignals.map((item) => {
     const flist = state.trace.byId.get(item.canId) || [];
     const points = [];
-    for (const fr of flist) {
+    // Start one frame before the visible range so 1 Hz and slower signals
+    // hold their last known value at the left edge of the chart.
+    let lo = 0;
+    let hi = flist.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (flist[mid].t < tMin) lo = mid + 1;
+      else hi = mid;
+    }
+    let startIdx = Math.max(0, lo - 1);
+    for (let i = startIdx; i < flist.length; i++) {
+      const fr = flist[i];
       if (fr.t > tMax) break;
-      if (fr.t >= tMin - 1.0) {
-        const { phys } = extractSignal(fr.data, item.sigDef);
-        points.push({ t: fr.t, v: phys });
-      }
+      const { phys } = extractSignal(fr.data, item.sigDef);
+      points.push({ t: fr.t, v: phys });
+    }
+    // Hold the last known value to the right edge. This matters for 1 Hz
+    // signals (and slower) when a click/zoom lands between two frames.
+    if (points.length > 0) {
+      const last = points[points.length - 1];
+      if (last.t < tMax) points.push({ t: tMax, v: last.v });
     }
     return {
       id: item.key,
@@ -2014,6 +2097,8 @@ function applySavedLayout(name) {
   const lay = state.savedLayouts[name];
   if (!lay) return;
 
+  state.chartZoom = null;
+  updateChartZoomUi();
   state.chartSignals = [];
   for (const cs of lay.chartSignals || []) {
     const sig = state.dbc.get(cs.canId)?.signals.find((s) => s.name === cs.sigName);
@@ -2207,7 +2292,12 @@ function bindEvents() {
   el.btnPlayPause.addEventListener("click", () => {
     if (!state.trace || state.liveHwMode) return;
     if (!state.isPlaying && state.simTime >= state.trace.tEnd - 0.001) state.simTime = state.trace.tStart;
-    state.isPlaying = !state.isPlaying;
+    const starting = !state.isPlaying;
+    state.isPlaying = starting;
+    if (starting && state.chartZoom) {
+      state.chartZoom = null;
+      updateChartZoomUi();
+    }
     el.btnPlayPause.textContent = state.isPlaying ? "Pause" : "Play";
     updateTimeReadout();
   });
@@ -2215,6 +2305,8 @@ function bindEvents() {
   el.btnReset.addEventListener("click", () => {
     if (!state.trace || state.liveHwMode) return;
     state.isPlaying = false;
+    state.chartZoom = null;
+    updateChartZoomUi();
     el.btnPlayPause.textContent = "Play";
     state.simTime = state.trace.tStart;
     el.timelineSlider.value = String(state.simTime);
@@ -2236,12 +2328,16 @@ function bindEvents() {
 
   el.windowSelect.addEventListener("change", () => {
     state.windowSec = el.windowSelect.value;
+    state.chartZoom = null;
+    updateChartZoomUi();
     el.customWindowSec.style.display = state.windowSec === "custom" ? "inline-block" : "none";
     renderChartAndGauges();
   });
 
   el.customWindowSec.addEventListener("input", () => {
     state.customWindowSec = Math.max(0.5, Number(el.customWindowSec.value) || 15);
+    state.chartZoom = null;
+    updateChartZoomUi();
     renderChartAndGauges();
   });
 
@@ -2251,6 +2347,8 @@ function bindEvents() {
 
   el.timelineSlider.addEventListener("input", () => {
     if (!state.trace || state.liveHwMode) return;
+    state.chartZoom = null;
+    updateChartZoomUi();
     state.simTime = Number(el.timelineSlider.value);
     updateTimeReadout();
     renderChartAndGauges();
@@ -2260,6 +2358,10 @@ function bindEvents() {
   el.chkNormalize.addEventListener("change", () => {
     state.normalizedChart = el.chkNormalize.checked;
     renderChartAndGauges();
+  });
+
+  el.btnResetZoom.addEventListener("click", () => {
+    resetChartZoom();
   });
 
   el.btnClearChart.addEventListener("click", () => {
@@ -2520,6 +2622,8 @@ function bindEvents() {
 
       state.liveHwMode = true;
       state.isPlaying = false;
+      state.chartZoom = null;
+      updateChartZoomUi();
       state.liveMarkers = [];
       state.trace = {
         frames: [],
