@@ -1,4 +1,4 @@
-VERSION "XCB_1.3"
+VERSION "XCB_1.4"
 
 NS_ :
 	NS_DESC_
@@ -115,7 +115,7 @@ BO_ 1105 XCB_451_METER_A104: 8 METER
  SG_ CRC_451 : 15|8@0+ (1,0) [0|255] "" MMI
  SG_ DayNightBacklight : 17|2@0+ (1,0) [0|3] "" MMI
  SG_ NightRheostatMaxPct : 31|8@0+ (1,0) [0|255] "" MMI
- SG_ ParkingBrakeStatus : 33|2@0+ (1,0) [0|3] "" MMI
+ SG_ ParkingBrakeStatus : 39|2@0+ (1,0) [0|3] "" MMI
 
 BO_ 1107 XCB_453_USM_A101: 8 USM
  SG_ CRC_453 : 7|8@0+ (1,0) [0|255] "" MMI
@@ -147,6 +147,7 @@ BO_ 1146 XCB_47A_BCM_A113: 8 BCM
  SG_ CRC_47A : 7|8@0+ (1,0) [0|255] "" MMI
  SG_ AliveCounter_47A : 15|4@0+ (1,0) [0|15] "" MMI
  SG_ VehicleStates : 19|4@0+ (1,0) [0|15] "" MMI
+ SG_ GearDirection_Cand : 31|8@0+ (1,0) [0|255] "" MMI
 
 BO_ 1199 XCB_4AF_LBC_R09: 8 LBC
  SG_ HVB_MaxCapacity_Raw : 33|9@0+ (1,0) [0|511] "" MMI
@@ -396,13 +397,13 @@ CM_ BO_ 1138 "Candidate motor speed: 12-bit field at start bit 4 of 0x472. It tr
 CM_ BO_ 1065 "Confirmed: HV_SoC=45.0% (0x5A * 0.5). BatteryNominalCap_Cand=60 (0x3C) needs verification. Byte 6 is a bidirectional power gauge centered at 100: 100 = 0 %, 200 = 100 % (full 160 kW), 0 = -100 %. In new.candump it reads 25..118 (-75..+18 %), with r=0.89 against v*a and r=0.81 against acceleration. A 70 km/h full-power observation puts the motor at ~5,228 rpm and 292 Nm, matching 160 kW / 300 Nm; a full-scale capture at 70 km/h would confirm raw 200.";
 CM_ BO_ 1076 "E2E CRC-8 SAE-J1850 (poly 0x1D, xor 0x28) at byte 0; bytes 2-3 change pseudo-randomly ~200ms (SecOC/token candidate)";
 CM_ BO_ 1081 "Odometer candidate shifted to bytes 1-4 (47097.87 km in ref trace) due to 6-byte DLC vs 8-byte Easylink DBC";
-CM_ BO_ 1105 "E2E CRC-8 SAE-J1850 (poly 0x1D, xor 0x67) at byte 1 + AliveCounter in byte 0[3:0]";
+CM_ BO_ 1105 "E2E CRC-8 SAE-J1850 (poly 0x1D, xor 0x67) at byte 1 + AliveCounter in byte 0[3:0]. ParkingBrakeStatus corrected from 33|2 (always 1) to 39|2: 2 = parked/parking brake engaged, 1 = released while driving. The start/end P transitions match the user's drive: parked -> reverse -> drive -> parked.";
 CM_ BO_ 1107 "E2E CRC-8 SAE-J1850 (poly 0x1D, xor 0xD9) at byte 0; Confirmed/DBC-matched 12V battery voltage in byte 3";
 CM_ BO_ 1109 "E2E CRC-8 SAE-J1850 (poly 0x1D, xor 0x06) at byte 0";
 CM_ BO_ 1136 "Thermal/HVAC temps rising during heating in older.candump (38->60, 74->138, 42->64) vs idle (12, 20, 14)";
 CM_ BO_ 1140 "E2E CRC-8 SAE-J1850 (poly 0x1D, xor 0x76) at byte 0";
 CM_ BO_ 1143 "E2E CRC-8 SAE-J1850 (poly 0x1D, xor 0x97) at byte 0";
-CM_ BO_ 1146 "E2E CRC-8 SAE-J1850 (poly 0x1D, xor 0x6B) at byte 0";
+CM_ BO_ 1146 "E2E CRC-8 SAE-J1850 (poly 0x1D, xor 0x6B) at byte 0. GearDirection_Cand (byte 3): 1 while driving forward, 4 while reversing and when parked in P. It separates forward from reverse/park, but P and R are not distinguishable in this capture.";
 CM_ BO_ 1339 "TIME_R1 date/time frame, confirmed by the Easylink_CAN_Waker2 C1A profile and can_utils.cpp: hour 7|5, minute 15|6, year 23|10 (+2000), second 29|6, month 39|4, day 47|5. The earlier WakeUptimeSeconds interpretation was wrong.";
 CM_ BO_ 1380 "Candidate: TripAvgCons_Cand188 = 18.8 kWh/100km across bytes 3-4";
 CM_ BO_ 1443 "Confirmed via history.csv + older.candump: VehicleRange_km = 140 km (0x8C) in older.candump -> 133 km (0x85) in trace_asc";
@@ -444,7 +445,8 @@ CM_ BO_ 1737 "Confirmed: LBC Pack Summary (PackVoltage = 355.8 -> 355.9 V, match
 CM_ BO_ 1755 "Confirmed: HV_BatterySOH = 94.0% (0xBC * 0.5%)";
 
 VAL_ 1474 ClimMode 2 "Auto" 8 "Manual" ;
-VAL_ 1105 ParkingBrakeStatus 0 "Released" 1 "Unknown_1" 2 "Engaged" 3 "Unavailable" ;
+VAL_ 1105 ParkingBrakeStatus 0 "Unknown_0" 1 "Released" 2 "Engaged" 3 "Unavailable" ;
+VAL_ 1146 GearDirection_Cand 1 "Forward" 4 "Reverse_or_Park" ;
 VAL_ 1105 DayNightBacklight 0 "Night_0" 1 "Day" 2 "Twilight" 3 "Night" ;
 VAL_ 1553 HeatedSeatLeftLevel 0 "Off" 1 "Low" 2 "Medium" 3 "High" ;
 VAL_ 1553 HeatedSeatRightLevel 0 "Off" 1 "Low" 2 "Medium" 3 "High" ;

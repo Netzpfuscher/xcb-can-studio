@@ -459,6 +459,40 @@ The other fields in `0x472` are harmonics/subsets of the same data (slopes aroun
 
 ---
 
+### Parking brake and direction
+
+The old `ParkingBrakeStatus : 33|2` field was wrong: it always read `1`. The actual state is in the **high nibble** of byte 4:
+
+```text
+0x451 byte 4: 9D = 1001 1101  (parked/P: bit 7 = 1)
+              5D = 0101 1101  (driving: bit 7 = 0)
+```
+
+The corrected DBC signal is:
+
+```text
+ParkingBrakeStatus : 39|2@0+
+  2 = parked / parking brake engaged
+  1 = released while driving
+```
+
+The trace matches the drive exactly:
+
+- start: `2` while parked
+- reverse and forward: `1`
+- after stopping: `2` again when P is selected
+
+`0x47A` byte 3 also separates direction:
+
+```text
+1 = forward
+4 = reverse or parked in P
+```
+
+It is added as `GearDirection_Cand`. It cannot distinguish P from R because both use `4` in this capture.
+
+---
+
 ## 7. Next Steps to Lock Down Remaining Candidate Signals
 
 To confirm the exact bit boundaries of the remaining unconfirmed signals (`0x5A3` / `0x564` consumption, `0x668` / `0x56A` HVAC setpoint, `0x0AB` steering angle, `0x439` odometer, gear selector, wheel-speed scaling, and charging power/current), record short targeted traces while changing one control at a time:
