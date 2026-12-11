@@ -275,6 +275,7 @@
                 <button id="btnScanAdapters" class="btn btn-sm">Scan Ports / USB</button>
                 <button id="btnConnectAdapter" class="btn btn-primary btn-sm">Connect &amp; Query Firmware</button>
                 <button id="btnDisconnectAdapter" class="btn btn-sm">Disconnect</button>
+                <button id="btnReleaseSerial" class="btn btn-sm" style="display:none;" title="Windows only: stop stale XCB CAN Studio PowerShell serial bridges that may still hold the COM port">Release COM Port</button>
                 <button id="btnIdentifyLed" class="btn btn-sm" title="Blink RX/TX LEDs on CANable">Blink LEDs</button>
               </div>
 
@@ -325,7 +326,7 @@
                 <div class="field">
                   <label>CAN-FD Mode</label>
                   <label style="display:flex;align-items:center;gap:6px;padding:5px 0;font-size:12px;">
-                    <input type="checkbox" id="cfgEnableFd" checked /> Enable CAN-FD (64B)
+                    <input type="checkbox" id="cfgEnableFd" /> Enable CAN-FD (64B)
                   </label>
                 </div>
                 <div class="field">

@@ -169,6 +169,7 @@ const el = {
   btnScanAdapters: document.getElementById("btnScanAdapters"),
   btnConnectAdapter: document.getElementById("btnConnectAdapter"),
   btnDisconnectAdapter: document.getElementById("btnDisconnectAdapter"),
+  btnReleaseSerial: document.getElementById("btnReleaseSerial"),
   btnIdentifyLed: document.getElementById("btnIdentifyLed"),
   adpFirmwareInfo: document.getElementById("adpFirmwareInfo"),
 
@@ -663,6 +664,11 @@ function applyAdapterSnapshot(snap) {
 
   el.adpConnBadge.textContent = snap.connected ? `Connected (${snap.transport})` : "Disconnected";
   el.adpConnBadge.className = snap.connected ? "badge badge-ok" : "badge badge-warn";
+
+  if (el.btnReleaseSerial) {
+    el.btnReleaseSerial.style.display = snap.platform === "win32" ? "" : "none";
+    el.btnReleaseSerial.disabled = Boolean(snap.connected);
+  }
 
   el.adpStreamBadge.textContent = snap.streaming ? "Streaming Active" : "Bus Closed";
   el.adpStreamBadge.className = snap.streaming ? "badge badge-ok" : "badge badge-info";
@@ -2458,6 +2464,17 @@ function bindEvents() {
       appendAdapterLog("Adapter disconnected.");
     } catch (err) {
       appendAdapterLog(`Disconnect error: ${err.message}`);
+    }
+  });
+
+  el.btnReleaseSerial.addEventListener("click", async () => {
+    try {
+      appendAdapterLog("Releasing stale Windows COM bridges...");
+      const res = await apiPost("/api/adapter/release-serial");
+      appendAdapterLog(`COM release: stopped ${res.released || 0} stale bridge(s).`);
+      await scanAdapters();
+    } catch (err) {
+      appendAdapterLog(`COM release failed: ${err.message}`);
     }
   });
 

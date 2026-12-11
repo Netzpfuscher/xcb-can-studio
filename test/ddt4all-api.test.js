@@ -156,6 +156,17 @@ test("serves graphics from ecu.zip", async () => {
   assert.equal(data.subarray(0, 3).toString("ascii"), "GIF");
 });
 
+test("release-serial is Windows-only", async () => {
+  const res = await fetch(`${base}/api/adapter/release-serial`, { method: "POST" });
+  if (process.platform === "win32") {
+    assert.ok([200, 500].includes(res.status));
+  } else {
+    assert.equal(res.status, 400);
+    const body = await res.json();
+    assert.match(body.error, /only available on Windows/);
+  }
+});
+
 test("rejects diagnostics without an adapter with a useful error", async () => {
   const res = await fetch(`${base}/api/ddt4all/read`, {
     method: "POST",

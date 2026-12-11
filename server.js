@@ -7,7 +7,7 @@ const path = require("path");
 const zlib = require("zlib");
 const { URL } = require("url");
 
-const { SlcanAdapter, scanSerialPorts } = require("./lib/slcanAdapter");
+const { SlcanAdapter, scanSerialPorts, releaseStaleWindowsSerialBridges } = require("./lib/slcanAdapter");
 const { CandlelightAdapter, scanCandlelightDevices } = require("./lib/candlelightAdapter");
 const { VirtualAdapter } = require("./lib/virtualAdapter");
 const { DumpRecorder } = require("./lib/recorder");
@@ -17,7 +17,15 @@ const { Ddt4allService, Ddt4allError } = require("./lib/ddt4all/service");
 const { createVirtualEcus } = require("./lib/ddt4all/virtualEcus");
 
 const PUBLIC_DIR = path.join(__dirname, "public");
-const WORKSPACE_DIR = path.resolve(__dirname, "..");
+const DEFAULT_WORKSPACE_DIR = fs.existsSync(path.join(__dirname, "..", "workspace"))
+  ? path.join(__dirname, "..", "workspace")
+  : path.resolve(__dirname, "..");
+const WORKSPACE_DIR = process.env.XCB_WORKSPACE_DIR
+  ? path.resolve(process.env.XCB_WORKSPACE_DIR)
+  : DEFAULT_WORKSPACE_DIR;
+try {
+  fs.mkdirSync(WORKSPACE_DIR, { recursive: true });
+} catch {}
 const LAYOUTS_FILE = path.join(__dirname, "xcb-layouts.json");
 const SHORTCUTS_FILE = path.join(__dirname, "xcb-shortcuts.json");
 const DEFAULT_PORT = Number(process.env.PORT || 3456);
@@ -306,6 +314,21 @@ function createServer() {
         });
       }
 
+      if (req.method === "POST" && pathname === "/api/adapter/release-serial") {
+        if (process.platform !== "win32") {
+          return sendJson(res, 400, { error: "Releasing a Windows COM port is only available on Windows" });
+        }
+        if (activeAdapter?.connected) {
+          return sendJson(res, 400, { error: "Disconnect the active adapter before releasing stale COM bridges" });
+        }
+        try {
+          const result = await releaseStaleWindowsSerialBridges();
+          return sendJson(res, 200, { ok: true, ...result });
+        } catch (err) {
+          return sendJson(res, 500, { error: `Cannot release COM bridges: ${err.message}` });
+        }
+      }
+
       if (req.method === "GET" && pathname === "/api/adapter/status") {
         return sendJson(res, 200, getAdapterSnapshot());
       }
@@ -333,7 +356,15 @@ function createServer() {
         else return sendJson(res, 400, { error: `Unknown transport: ${transport}` });
 
         attachAdapterEvents(adapter);
-        const info = await adapter.connect(body.target);
+        let info;
+        try {
+          info = await adapter.connect(body.target);
+        } catch (err) {
+          try {
+            await adapter.disconnect();
+          } catch {}
+          return sendJson(res, 500, { error: err.message, code: err.code || "ADAPTER_CONNECT_FAILED" });
+        }
         activeAdapter = adapter;
         activeObd = new ObdInterface(adapter, { fdf: Boolean(info?.supportsFd), txDl: info?.supportsFd ? 64 : 8 });
         if (transport === "virtual") {
