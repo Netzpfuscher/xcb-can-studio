@@ -17,7 +17,7 @@ No `npm install` is required: the server uses only Node.js built-in modules, and
 - **DBC Editor & Discovery** with E2E CRC/alive-counter detection, a 64-byte bit matrix, signal testing, DBC editing, and export.
 - **96-cell HV battery map** synchronized with playback or live traffic.
 - **Live recording and replay**: `.candump`/`.asc` recording, user markers, and replay onto a physical adapter.
-- **DDT4all diagnostics**: browse the supplied `ecu_def/ecu.zip`, scan for ECUs with exact/approximate **version matching** against DDT4all `autoidents`, render original layouts, read/write parameters, use a raw request explorer, and optionally write every displayed layout value to the active candump/ASC recording as a marker after each refresh.
+- **DDT4all diagnostics**: browse the supplied `ecu_def/ecu.zip`, scan for ECUs with exact/approximate **version matching** against DDT4all `autoidents`, render original layouts, read/write parameters, use a raw request explorer, and optionally write every displayed layout value to the active candump/ASC recording as a **machine-readable JSON marker** after each refresh.
 - **Virtual ECUs** for testing without hardware: BCM, ESC/ABS, BMS, front camera, audio amplifier, HVAC, and a standard OBD-II ECM.
 - **Versioned XCB DBC and analysis**: [`megane-etech-xcb.dbc`](workspace/megane-etech-xcb.dbc) and [`DOCUMENTATION.md`](DOCUMENTATION.md).
 

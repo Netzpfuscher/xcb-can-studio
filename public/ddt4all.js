@@ -1013,6 +1013,8 @@ function createDisplay(def, root, data) {
     label: String(def.text || ""),
     valueNode,
     baseTitle: info,
+    status: "pending",
+    lastValue: null,
   });
 }
 
@@ -1216,18 +1218,30 @@ async function pollOnce(manual = false) {
 
 function logLayoutValuesMarker() {
   if (!state.logLayoutValues || state.displayBindings.length === 0) return;
-  const values = state.displayBindings.map((binding) => {
-    const name = String(binding.label || binding.dataName || binding.dataKey || "value")
-      .replace(/\s+/g, " ")
-      .trim();
-    const value = String(binding.valueNode?.textContent || "")
-      .replace(/\s+/g, " ")
-      .trim();
-    return `${name}=${value}`;
-  });
-  const screen = state.screenName ? ` / ${state.screenName}` : "";
-  const address = state.meta?.obd?.txIdHex ? ` ${state.meta.obd.txIdHex}` : "";
-  const label = `DDT4ALL${address} ${state.meta?.ecuname || "ECU"}${screen} | ${values.join(" | ")}`;
+  const values = state.displayBindings.map((binding) => ({
+    name: String(binding.label || binding.dataName || binding.dataKey || "value").replace(/\s+/g, " ").trim(),
+    dataName: binding.dataName || null,
+    request: binding.reqName || null,
+    status: binding.status || "pending",
+    value: binding.lastValue ? binding.lastValue.value : String(binding.valueNode?.textContent || ""),
+    unit: binding.lastValue?.unit || "",
+    rawHex: binding.lastValue?.rawHex ?? null,
+    matchedList: binding.lastValue?.matchedList ?? null,
+  }));
+  const payload = {
+    schema: "xcb.ddt4all.layout-values",
+    version: 1,
+    source: "xcb-can-studio",
+    ecu: {
+      name: state.meta?.ecuname || null,
+      txId: state.meta?.obd?.txIdHex || null,
+      rxId: state.meta?.obd?.rxIdHex || null,
+      protocol: state.protocol,
+    },
+    screen: state.screenName || null,
+    values,
+  };
+  const label = `DDT4ALL_JSON ${JSON.stringify(payload)}`;
 
   // Keep marker order identical to the refresh order even when polls overlap.
   const previous = state.layoutMarkerQueue || Promise.resolve();
@@ -1261,6 +1275,8 @@ function applyResults(results) {
       valueNode.classList.remove("ddt-value-pending", "ddt-value-ok");
       valueNode.classList.add("ddt-value-invalid");
       valueNode.title = `${binding.baseTitle}\n\nError: ${result.error || "request failed"}${result.nrcName ? ` (${result.nrcName})` : ""}`;
+      binding.status = "error";
+      binding.lastValue = null;
       continue;
     }
     const value = result.values?.[binding.dataName];
@@ -1269,6 +1285,8 @@ function applyResults(results) {
       valueNode.classList.remove("ddt-value-pending", "ddt-value-ok");
       valueNode.classList.add("ddt-value-invalid");
       valueNode.title = `${binding.baseTitle}\n\nNo decoded value for "${binding.dataName}".`;
+      binding.status = "missing";
+      binding.lastValue = null;
       continue;
     }
     if (value.invalid) {
@@ -1276,6 +1294,8 @@ function applyResults(results) {
       valueNode.classList.remove("ddt-value-pending", "ddt-value-ok");
       valueNode.classList.add("ddt-value-invalid");
       valueNode.title = `${binding.baseTitle}\n\n${value.error || "invalid value"}`;
+      binding.status = "invalid";
+      binding.lastValue = null;
       continue;
     }
     const shown = `${value.display}${value.unit ? ` ${value.unit}` : ""}`;
@@ -1283,6 +1303,13 @@ function applyResults(results) {
     valueNode.classList.remove("ddt-value-pending", "ddt-value-invalid");
     valueNode.classList.add("ddt-value-ok");
     valueNode.title = `${binding.baseTitle}\nRaw: ${value.rawHex}${value.matchedList ? `\nList: ${value.matchedList}` : ""}`;
+    binding.status = "ok";
+    binding.lastValue = {
+      value: String(value.display ?? ""),
+      unit: String(value.unit || ""),
+      rawHex: value.rawHex == null ? null : String(value.rawHex),
+      matchedList: value.matchedList == null ? null : String(value.matchedList),
+    };
     state.valueCache.set(binding.dataName, value.display);
     if (binding.dataKey) state.valueCache.set(binding.dataKey, value.display);
   }
