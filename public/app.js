@@ -83,7 +83,7 @@ const state = {
   chartZoom: null,
   loop: true,
   lastRafTs: null,
-  normalizedChart: false,
+  normalizedChart: true,
 
   sidebarFilter: "all",
   sidebarSearch: "",

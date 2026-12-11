@@ -82,6 +82,7 @@ The Windows bundle does not require Node.js, npm, or Python for the **Virtual** 
 - Drag a span on the chart to zoom into that time range; double-click or **Reset Zoom** to return.
 - Click the chart to move the playback cursor to that point and refresh the gauge/bitfield values.
 - Slow signals (1 Hz and below) are held at their last known value, including at the left/right chart edges.
+- **Normalize** is enabled by default so signals with different units (for example pack voltage and vehicle speed) remain visible together; uncheck it to compare raw magnitudes on one shared axis.
 - Save and load complete chart/gauge/bitfield/battery-map layouts.
 
 ### 2. Files & Metadata
