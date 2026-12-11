@@ -1310,3 +1310,9 @@ table.can-table tr.selected { background: rgba(56, 189, 248, 0.14); }
   .ddt-view-bar { align-items: flex-start; }
 }
 .ddt-pill.virtual { color: var(--green); border-color: rgba(52, 211, 153, 0.45); background: rgba(52, 211, 153, 0.1); }
+
+/* DDT4all ECU version-match pills */
+.ddt-pill.exact { color: var(--green); border-color: rgba(52, 211, 153, 0.45); }
+.ddt-pill.approx { color: var(--amber); border-color: rgba(251, 191, 36, 0.45); }
+.ddt-pill.unverified { color: var(--text-dim); border-color: var(--border); }
+.ddt-pill.nomatch { color: var(--red); border-color: rgba(248, 113, 113, 0.45); }

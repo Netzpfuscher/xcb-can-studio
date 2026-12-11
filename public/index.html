@@ -810,7 +810,10 @@
                         <option value="500">500 ms</option>
                       </select>
                     </label>
-                    <label class="ddt-check" title="By default, virtual ECU results show only the exact version that responded. Enable this to list every DDT4all version stored at the same address.">
+                    <label class="ddt-check" title="Read the ECU identification DIDs (diagnostic version, supplier, software and version) and match them against the selected car's ECU definitions.">
+                      <input type="checkbox" id="ddtScanIdentify" checked /> Identify versions
+                    </label>
+                    <label class="ddt-check" title="By default only exact/approximate version matches are listed. Enable this to show every DDT4all definition stored at the same address.">
                       <input type="checkbox" id="ddtScanShowAll" /> Show non-matching ECUs
                     </label>
                     <button id="ddtScan" class="btn btn-green btn-sm" title="Probe every CAN request/response pair registered for the selected car and list the ECUs that answer">Scan ECUs</button>
@@ -819,7 +822,10 @@
                 </div>
                 <p style="font-size:12px;color:var(--text-dim);margin:0 0 8px;">
                   Probes all Classic CAN and 29-bit address pairs registered for the selected car with UDS <code>TesterPresent</code>.
-                  A negative UDS response still counts as a found ECU. Select a result to load that ECU definition and open its Layout.
+                  A negative UDS response still counts as a found ECU. When <strong>Identify versions</strong> is enabled, the scan also reads
+                  <code>22 F1 A0</code>, <code>22 F1 8A</code>, <code>22 F1 94</code> and <code>22 F1 95</code> and matches the real ECU against
+                  the DDT4all <code>autoidents</code>; <code>10 C0</code>/<code>21 80</code> is used as fallback. Select a result to load that
+                  ECU definition and open its Layout.
                 </p>
                 <div id="ddtScanProgressText" class="ddt-scan-progress">Select a car, then click <strong>Scan ECUs</strong>.</div>
                 <div class="busload-track"><div id="ddtScanProgressBar" class="busload-fill" style="width:0%;background:var(--accent);"></div></div>
@@ -831,11 +837,12 @@
                         <th>Type</th>
                         <th>ECU definition</th>
                         <th>Group</th>
+                        <th>Fit</th>
                         <th>Action</th>
                       </tr>
                     </thead>
                     <tbody id="ddtScanBody">
-                      <tr><td colspan="5" style="color:var(--text-muted);">No scan run yet.</td></tr>
+                      <tr><td colspan="6" style="color:var(--text-muted);">No scan run yet.</td></tr>
                     </tbody>
                   </table>
                 </div>

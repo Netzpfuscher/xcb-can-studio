@@ -32,6 +32,7 @@ const el = {
   scanStop: document.getElementById("ddtScanStop"),
   scanTimeout: document.getElementById("ddtScanTimeout"),
   scanShowAll: document.getElementById("ddtScanShowAll"),
+  scanIdentify: document.getElementById("ddtScanIdentify"),
   scanBadge: document.getElementById("ddtScanBadge"),
   scanProgressText: document.getElementById("ddtScanProgressText"),
   scanProgressBar: document.getElementById("ddtScanProgressBar"),
@@ -86,6 +87,7 @@ const state = {
   scanResults: [],
   scanSelected: null,
   scanShowAll: false,
+  scanIdentify: true,
   scanTimeout: 150,
   pollTimer: null,
   pollGeneration: 0,
@@ -213,6 +215,7 @@ function updateSessionButtons() {
   if (el.scanStop) el.scanStop.disabled = !state.scanning;
   if (el.scanTimeout) el.scanTimeout.disabled = state.scanning;
   if (el.scanShowAll) el.scanShowAll.disabled = state.scanning;
+  if (el.scanIdentify) el.scanIdentify.disabled = state.scanning;
 }
 
 async function refreshAdapterStatus(showLog = false) {
@@ -284,7 +287,7 @@ function clearScanResults(message) {
   state.scanTargets = [];
   state.scanResults = [];
   if (el.scanBody) {
-    el.scanBody.innerHTML = `<tr><td colspan="5" style="color:var(--text-muted);">No scan run yet.</td></tr>`;
+    el.scanBody.innerHTML = `<tr><td colspan="6" style="color:var(--text-muted);">No scan run yet.</td></tr>`;
   }
   if (el.scanProgressText) {
     el.scanProgressText.innerHTML = message || "Select a car, then click <strong>Scan ECUs</strong>.";
@@ -295,9 +298,29 @@ function clearScanResults(message) {
 }
 
 function visibleScanResults() {
-  return state.scanResults.filter(
-    (row) => state.scanShowAll || !row.addressHasVirtual || row.virtual
-  );
+  return state.scanResults.filter((row) => {
+    if (state.scanShowAll) return true;
+    // Always show exact/approximate version matches, unknown-ECU summaries,
+    // and address-only results when identification was not possible.
+    return row.matchKind !== "none" || !row.href;
+  });
+}
+
+function scanFitCell(row) {
+  const kind = row.matchKind || "unverified";
+  const info = row.identity
+    ? `Diag ${row.identity.diagVersion} · ${row.identity.supplier} · Soft ${row.identity.soft} · Version ${row.identity.version}`
+    : "";
+  if (kind === "exact") {
+    return `<span class="ddt-pill exact" title="${escapeHtml(info)}">Exact</span>`;
+  }
+  if (kind === "approximate") {
+    return `<span class="ddt-pill approx" title="${escapeHtml(`${info} · definition ${row.definitionVersion || "?"}`)}">~Approx</span>`;
+  }
+  if (kind === "none") {
+    return `<span class="ddt-pill nomatch" title="${escapeHtml(info)}">No match</span>`;
+  }
+  return `<span class="ddt-pill unverified" title="ECU responded, but no identification data was available">Unverified</span>`;
 }
 
 function updateScanSummary() {
@@ -313,7 +336,7 @@ function renderScanResults() {
   if (!el.scanBody) return;
   const rows = visibleScanResults();
   if (!rows.length) {
-    el.scanBody.innerHTML = `<tr><td colspan="5" style="color:var(--text-muted);">No ECUs responded so far.</td></tr>`;
+    el.scanBody.innerHTML = `<tr><td colspan="6" style="color:var(--text-muted);">No ECUs responded so far.</td></tr>`;
     return;
   }
   el.scanBody.innerHTML = rows
@@ -323,7 +346,8 @@ function renderScanResults() {
         <td>${result.ext ? "29-bit" : "11-bit"}</td>
         <td>${result.virtual ? '<span class="ddt-pill virtual">Virtual</span> ' : ""}${escapeHtml(result.ecuname)}</td>
         <td>${escapeHtml(result.group || "")}</td>
-        <td><button class="icon-btn" data-scan-select="${escapeHtml(result.href)}">Select</button></td>
+        <td>${scanFitCell(result)}</td>
+        <td>${result.href ? `<button class="icon-btn" data-scan-select="${escapeHtml(result.href)}">Select</button>` : "—"}</td>
       </tr>`
     )
     .join("");
@@ -353,7 +377,7 @@ function cancelScan(showLog = true) {
     state.scanning = false;
     setScanBadge("Stopped", "warn");
     if (el.scanBody && !state.scanResults.length) {
-      el.scanBody.innerHTML = `<tr><td colspan="5" style="color:var(--text-muted);">Scan stopped before any ECU responded.</td></tr>`;
+      el.scanBody.innerHTML = `<tr><td colspan="6" style="color:var(--text-muted);">Scan stopped before any ECU responded.</td></tr>`;
     }
     if (showLog) log("info", "ECU scan stopped.");
     updateSessionButtons();
@@ -390,7 +414,7 @@ async function startScan() {
   state.scanSelected = null;
   stopPollTimer();
   setScanBadge("Preparing...", "info");
-  if (el.scanBody) el.scanBody.innerHTML = `<tr><td colspan="5" style="color:var(--text-muted);">Scanning...</td></tr>`;
+  if (el.scanBody) el.scanBody.innerHTML = `<tr><td colspan="6" style="color:var(--text-muted);">Scanning...</td></tr>`;
   if (el.scanProgressText) el.scanProgressText.textContent = "Resolving CAN request/response pairs for the selected car...";
   if (el.scanProgressBar) el.scanProgressBar.style.width = "0%";
   updateSessionButtons();
@@ -410,7 +434,7 @@ async function startScan() {
     if (!state.scanTargets.length) {
       setScanBadge("No targets", "warn");
       if (el.scanProgressText) el.scanProgressText.textContent = data.warning || "No CAN address pairs are available for this car.";
-      if (el.scanBody) el.scanBody.innerHTML = `<tr><td colspan="5" style="color:var(--text-muted);">No scan targets.</td></tr>`;
+      if (el.scanBody) el.scanBody.innerHTML = `<tr><td colspan="6" style="color:var(--text-muted);">No scan targets.</td></tr>`;
       return;
     }
 
@@ -447,19 +471,89 @@ async function startScan() {
 
       if (result.responded) {
         const addressHasVirtual = target.ecus.some((ecu) => ecu.virtual);
-        for (const ecu of target.ecus) {
-          if (state.scanResults.some((entry) => entry.href === ecu.href && entry.txIdHex === target.txIdHex)) continue;
+        let identification = null;
+        if (state.scanIdentify) {
+          try {
+            identification = await apiPost("/api/ddt4all/scan-identify", {
+              txId: target.txIdHex,
+              rxId: target.rxIdHex,
+              ext: target.ext,
+              protocol: state.protocol,
+              timeoutMs: Math.max(500, state.scanTimeout),
+              hrefs: target.ecus.map((ecu) => ecu.href),
+            });
+          } catch (err) {
+            log("warn", `Could not identify ${target.txIdHex} → ${target.rxIdHex}: ${err.message}`);
+          }
+        }
+        if (token !== state.scanToken) break;
+
+        const identity = identification?.identity || null;
+        const matches = identification?.matches || [];
+        const exact = matches.filter((entry) => entry.matchKind === "exact");
+        const approximate = matches
+          .filter((entry) => entry.matchKind === "approximate")
+          .sort((a, b) => (a.delta ?? Number.MAX_SAFE_INTEGER) - (b.delta ?? Number.MAX_SAFE_INTEGER));
+        const selected = exact.length ? exact : approximate.slice(0, 1);
+        const selectedHrefs = new Set(selected.map((entry) => entry.href));
+        const byHref = new Map(target.ecus.map((ecu) => [ecu.href, ecu]));
+
+        const pushScanResult = (ecu, extra = {}) => {
+          const hrefKey = ecu.href || `__unknown__:${target.txIdHex}:${target.rxIdHex}`;
+          if (state.scanResults.some((entry) => (
+            entry.href ? entry.href === hrefKey : entry.href === null && entry.hrefKey === hrefKey
+          ) && entry.txIdHex === target.txIdHex)) return;
           state.scanResults.push({
             ...ecu,
+            hrefKey,
             txIdHex: target.txIdHex,
             rxIdHex: target.rxIdHex,
             ext: target.ext,
             pduHex: result.pduHex,
             nrcName: result.nrcName || null,
+            identity,
             addressHasVirtual,
+            ...extra,
           });
+        };
+
+        if (selected.length) {
+          for (const match of selected) {
+            const ecu = byHref.get(match.href);
+            if (!ecu) continue;
+            pushScanResult(ecu, {
+              matchKind: match.matchKind,
+              definitionVersion: match.definitionVersion,
+              matchDelta: match.delta,
+            });
+          }
+          // Keep the other same-address definitions available behind the
+          // "Show non-matching ECUs" checkbox.
+          for (const ecu of target.ecus) {
+            if (selectedHrefs.has(ecu.href)) continue;
+            pushScanResult(ecu, { matchKind: "none" });
+          }
+        } else if (identity) {
+          pushScanResult(
+            { href: null, ecuname: "No matching DDT4all definition", group: identity.source || "" },
+            { matchKind: "none" }
+          );
+          for (const ecu of target.ecus) pushScanResult(ecu, { matchKind: "none" });
+        } else {
+          // The ECU answered but does not provide DDT4all's identification
+          // DIDs (or the user disabled version identification).
+          for (const ecu of target.ecus) pushScanResult(ecu, { matchKind: "unverified" });
         }
-        log("ok", `Found ${target.txIdHex} → ${target.rxIdHex} (${target.ecus.length} matching ECU definition(s))`);
+
+        if (exact.length) {
+          log("ok", `Found ${target.txIdHex} → ${target.rxIdHex}: ${exact.length} exact version match(es)`);
+        } else if (approximate.length) {
+          log("warn", `Found ${target.txIdHex} → ${target.rxIdHex}: only an approximate version match`);
+        } else if (identity) {
+          log("warn", `Found ${target.txIdHex} → ${target.rxIdHex}: no matching DDT4all version`);
+        } else {
+          log("ok", `Found ${target.txIdHex} → ${target.rxIdHex}: identification unavailable`);
+        }
         renderScanResults();
       }
 
@@ -474,7 +568,7 @@ async function startScan() {
 
     if (token !== state.scanToken) return;
     if (!state.scanResults.length && el.scanBody) {
-      el.scanBody.innerHTML = `<tr><td colspan="5" style="color:var(--text-muted);">${state.scanCancelled ? "Scan stopped before any ECU responded." : "No ECUs responded."}</td></tr>`;
+      el.scanBody.innerHTML = `<tr><td colspan="6" style="color:var(--text-muted);">${state.scanCancelled ? "Scan stopped before any ECU responded." : "No ECUs responded."}</td></tr>`;
     }
     const elapsed = ((Date.now() - started) / 1000).toFixed(1);
     if (state.scanCancelled) {
@@ -498,7 +592,7 @@ async function startScan() {
     if (token === state.scanToken) {
       setScanBadge("Scan failed", "err");
       if (el.scanProgressText) el.scanProgressText.textContent = `Scan failed: ${err.message}`;
-      if (el.scanBody) el.scanBody.innerHTML = `<tr><td colspan="5" style="color:var(--red);">Scan failed: ${escapeHtml(err.message)}</td></tr>`;
+      if (el.scanBody) el.scanBody.innerHTML = `<tr><td colspan="6" style="color:var(--red);">Scan failed: ${escapeHtml(err.message)}</td></tr>`;
       log("error", `ECU scan failed: ${err.message}`);
     }
   } finally {
@@ -522,10 +616,12 @@ function loadPrefs() {
   if (state.saved.zoom) state.zoomMode = state.saved.zoom;
   if (state.saved.scanTimeout) state.scanTimeout = Number(state.saved.scanTimeout) || 150;
   if (typeof state.saved.scanShowAll === "boolean") state.scanShowAll = state.saved.scanShowAll;
+  if (typeof state.saved.scanIdentify === "boolean") state.scanIdentify = state.saved.scanIdentify;
   if (["connection", "layout", "explorer"].includes(state.saved.ddtView)) state.ddtView = state.saved.ddtView;
   if (el.protocol) el.protocol.value = state.protocol;
   if (el.scanTimeout) el.scanTimeout.value = String(state.scanTimeout);
   if (el.scanShowAll) el.scanShowAll.checked = state.scanShowAll;
+  if (el.scanIdentify) el.scanIdentify.checked = state.scanIdentify;
   if (el.autoRefresh) el.autoRefresh.checked = state.autoRefresh;
   if (el.refreshMs) el.refreshMs.value = String(state.refreshMs);
   if (el.zoom) el.zoom.value = state.zoomMode;
@@ -1695,6 +1791,10 @@ function bindEvents() {
     savePrefs({ scanShowAll: state.scanShowAll });
     renderScanResults();
     updateScanSummary();
+  });
+  el.scanIdentify?.addEventListener("change", () => {
+    state.scanIdentify = Boolean(el.scanIdentify.checked);
+    savePrefs({ scanIdentify: state.scanIdentify });
   });
   el.refreshNow?.addEventListener("click", () => pollOnce(true));
   el.refreshStatus?.addEventListener("click", () => refreshAdapterStatus(true));

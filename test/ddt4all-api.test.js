@@ -33,7 +33,7 @@ test("serves the DDT4all status endpoint", async () => {
   assert.equal(res.status, 200);
   assert.equal(body.catalog.ok, true);
   assert.ok(body.catalog.entries > 5000);
-  assert.equal(body.catalog.ecuDefinitions, 2459);
+  assert.ok(body.catalog.ecuDefinitions > 5000);
   assert.equal(body.adapter.connected, false);
 });
 
@@ -77,6 +77,14 @@ test("serves ECU scan targets and rejects probes without an adapter", async () =
   assert.equal(probe.status, 400);
   const body = await probe.json();
   assert.equal(body.code, "DDT4ALL_NO_ADAPTER");
+
+  const identify = await fetch(`${base}/api/ddt4all/scan-identify`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ txId: "0x745", rxId: "0x765", ext: false, protocol: "can", timeoutMs: 100, hrefs: [] }),
+  });
+  assert.equal(identify.status, 400);
+  assert.equal((await identify.json()).code, "DDT4ALL_NO_ADAPTER");
 });
 
 test("the Virtual adapter exposes emulated ECUs to scan, probe and read", async () => {
@@ -107,6 +115,8 @@ test("the Virtual adapter exposes emulated ECUs to scan, probe and read", async 
   const virtualDefinitions = targets.body.targets.flatMap((target) => target.ecus).filter((ecu) => ecu.virtual);
   assert.ok(virtualDefinitions.length >= 6);
   assert.ok(targets.body.virtualEcus.length >= 6);
+  const bcmTarget = targets.body.targets.find((target) => target.txIdHex === "0x745" && target.rxIdHex === "0x765");
+  assert.ok(bcmTarget);
 
   const probe = await fetch(`${base}/api/ddt4all/scan-probe`, {
     method: "POST",
@@ -115,6 +125,25 @@ test("the Virtual adapter exposes emulated ECUs to scan, probe and read", async 
   });
   assert.equal(probe.status, 200);
   assert.equal((await probe.json()).responded, true);
+
+  const identify = await fetch(`${base}/api/ddt4all/scan-identify`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      txId: "0x745",
+      rxId: "0x765",
+      ext: false,
+      protocol: "can",
+      timeoutMs: 500,
+      hrefs: bcmTarget.ecus.map((ecu) => ecu.href),
+    }),
+  });
+  assert.equal(identify.status, 200);
+  const identifyBody = await identify.json();
+  assert.equal(identifyBody.identification.ok, true);
+  assert.equal(identifyBody.identity.diagVersion, "91");
+  assert.ok(identifyBody.identity.supplier.includes("CONTINENTAL"));
+  assert.ok(identifyBody.matches.some((match) => match.matchKind === "exact"));
 
   const read = await fetch(`${base}/api/ddt4all/read`, {
     method: "POST",

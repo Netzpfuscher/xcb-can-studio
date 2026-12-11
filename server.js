@@ -692,6 +692,17 @@ function createServer() {
             return sendJsonMaybeGzip(req, res, 200, scan);
           }
 
+          if (req.method === "POST" && pathname === "/api/ddt4all/scan-identify") {
+            const body = await readJsonBody(req);
+            const hrefs = Array.isArray(body.hrefs) ? body.hrefs : [];
+            return sendJsonMaybeGzip(
+              req,
+              res,
+              200,
+              await ddt4all.identifyAddress({ ...body, hrefs })
+            );
+          }
+
           if (req.method === "POST" && pathname === "/api/ddt4all/scan-probe") {
             const body = await readJsonBody(req);
             return sendJsonMaybeGzip(req, res, 200, await ddt4all.probeAddress(body));

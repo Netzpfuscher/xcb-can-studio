@@ -56,7 +56,7 @@ test("read decodes a real DDT4all request over Classic CAN ISO-TP", async () => 
     assert.equal(result.ok, true);
     assert.equal(result.sentHex, "22F190");
     assert.equal(result.pduHex, `62F190${Buffer.from(VIN).toString("hex").toUpperCase()}`);
-    assert.equal(result.values.VIN.display, Buffer.from(VIN).toString("hex").toLowerCase());
+    assert.equal(result.values.VIN.display, VIN);
   } finally {
     await h.close();
   }
@@ -69,7 +69,7 @@ test("read supports CAN-FD ISO-TP requests", async () => {
     assert.equal(res.ok, true);
     assert.equal(res.protocol, "canfd");
     assert.equal(res.results[0].ok, true);
-    assert.equal(res.results[0].values.VIN.display, Buffer.from(VIN).toString("hex").toLowerCase());
+    assert.equal(res.results[0].values.VIN.display, VIN);
   } finally {
     await h.close();
   }
@@ -122,7 +122,7 @@ test("reads from a 29-bit CAN ECU address", async () => {
     assert.equal(res.ok, true);
     assert.equal(res.ext, true);
     assert.equal(res.results[0].ok, true);
-    assert.equal(res.results[0].values.VIN.display, Buffer.from(VIN).toString("hex").toLowerCase());
+    assert.equal(res.results[0].values.VIN.display, VIN);
   } finally {
     await h.close();
   }
@@ -204,7 +204,7 @@ test("reassembles a CAN-FD multi-frame response", async () => {
     const res = await h.service.read({ href: HREF, requests: ["DataRead.VIN"], protocol: "canfd" });
     assert.equal(res.ok, true);
     assert.equal(res.results[0].ok, true);
-    assert.equal(res.results[0].values.VIN.display, Buffer.from(longVin.slice(0, 17)).toString("hex").toLowerCase());
+    assert.equal(res.results[0].values.VIN.display, longVin.slice(0, 17));
   } finally {
     await h.close();
   }

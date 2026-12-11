@@ -17,7 +17,7 @@ No `npm install` is required: the server uses only Node.js built-in modules, and
 - **DBC Editor & Discovery** with E2E CRC/alive-counter detection, a 64-byte bit matrix, signal testing, DBC editing, and export.
 - **96-cell HV battery map** synchronized with playback or live traffic.
 - **Live recording and replay**: `.candump`/`.asc` recording, user markers, and replay onto a physical adapter.
-- **DDT4all diagnostics**: browse the supplied `ecu_def/ecu.zip`, scan for ECUs, render original DDT4all layouts, read/write parameters, and use a raw request explorer.
+- **DDT4all diagnostics**: browse the supplied `ecu_def/ecu.zip`, scan for ECUs with exact/approximate **version matching** against DDT4all `autoidents`, render original layouts, read/write parameters, and use a raw request explorer.
 - **Virtual ECUs** for testing without hardware: BCM, ESC/ABS, BMS, front camera, audio amplifier, HVAC, and a standard OBD-II ECM.
 - **Versioned XCB DBC and analysis**: [`megane-etech-xcb.dbc`](workspace/megane-etech-xcb.dbc) and [`DOCUMENTATION.md`](DOCUMENTATION.md).
 
@@ -178,7 +178,7 @@ The view is split into three subviews:
 Features:
 
 - DDT4all car/project names and CAN ECU filtering.
-- ECU scan across registered 11-bit and 29-bit request/response pairs.
+- ECU scan across registered 11-bit and 29-bit request/response pairs, including identification by diagnostic version, supplier, software and version (`22 F1 A0/F1 8A/F1 94/F1 95`, with `10 C0`/`21 80` fallback).
 - Session start with DDT4all presend commands and a server-side 2 s `TesterPresent` keepalive.
 - Classic CAN and CAN-FD ISO-TP.
 - Layout rendering with labels, images, display cells, units, write inputs, buttons, and confirmation for non-read-only services.
@@ -271,7 +271,7 @@ xcb-can-studio/
 npm test
 ```
 
-Current suite: **54 tests passing**, covering the bit-timing calculator, ZIP reader, DDT4all codec/catalog/service/API, SLCAN feedback handling, and the virtual ECUs.
+Current suite: **58 tests passing**, covering the bit-timing calculator, ZIP reader, DDT4all codec/catalog/service/API, identification matching, SLCAN feedback handling, and the virtual ECUs.
 
 ---
 
