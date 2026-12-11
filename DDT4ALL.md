@@ -28,6 +28,7 @@ The **session status, Start / Connect and Stop Session** controls stay visible i
   - buttons (including `::BTN:` image buttons) with their `Send`/`Message`/`Delay` definitions
   - layout categories and screen selection
 - **Live values** polled over the active adapter (Classic CAN or CAN-FD).
+- **Layout value marker logging**: enable **Log values as marker** in the Layout toolbar to write all currently displayed value names and values to the active candump/ASC recording after every successful refresh. Markers include the ECU address, ECU name and layout screen name for later cross-referencing against normal CAN traffic.
 - **Writes/buttons** build the DDT4all `sentbytes` stream with the user's input values, send it, and decode the response.
 - **Diagnostic session handling**:
   - sends the DDT4all `StartDiagnosticSession` request (or `10C0` as DDT4all's default)
@@ -64,7 +65,7 @@ If **CAN-FD** is selected but the adapter was started without a CAN-FD data bitr
 4. Choose the **car/project**, then the **ECU**.
 5. Optionally click **Scan ECUs** to probe all registered CAN address pairs and list responding ECUs. Use **Select** to load that ECU definition and jump to **Layout**.
 6. Click **Start / Connect** in the persistent subview bar. The view sends the diagnostic session request and starts polling.
-7. Open **Layout** and choose a **category** and **screen**. Use **Refresh Now** for a single update, or configure **Auto** and the poll interval.
+7. Open **Layout** and choose a **category** and **screen**. Use **Refresh Now** for a single update, or configure **Auto** and the poll interval. If you want to correlate DDT4all values with raw traffic, start a recording and enable **Log values as marker**; every successful refresh appends one marker containing all displayed values.
 8. For write screens, edit the inputs and click the layout's **Send** button. Non-read-only services ask for confirmation.
 9. Open **Request Explorer** for raw request access; **Change ECU** returns to Connection & ECU Scan.
 10. **Stop Session** stops polling and the server-side tester-present keepalive.

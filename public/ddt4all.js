@@ -50,6 +50,7 @@ const el = {
   zoomIn: document.getElementById("ddtZoomIn"),
   zoomOut: document.getElementById("ddtZoomOut"),
   toggleExplorer: document.getElementById("ddtToggleExplorer"),
+  logLayoutValues: document.getElementById("ddtLogLayoutValues"),
   explorerCard: document.getElementById("ddtExplorerCard"),
   explorerContext: document.getElementById("ddtExplorerContext"),
   explorerChangeEcu: document.getElementById("ddtExplorerChangeEcu"),
@@ -94,6 +95,9 @@ const state = {
   inFlight: false,
   writeInFlight: false,
   displayBindings: [],
+  logLayoutValues: false,
+  layoutMarkerQueue: null,
+  layoutMarkerInactiveWarned: false,
   inputBindings: [],
   buttonBindings: [],
   valueCache: new Map(),
@@ -625,11 +629,13 @@ function loadPrefs() {
   if (state.saved.scanTimeout) state.scanTimeout = Number(state.saved.scanTimeout) || 150;
   if (typeof state.saved.scanShowAll === "boolean") state.scanShowAll = state.saved.scanShowAll;
   if (typeof state.saved.scanIdentify === "boolean") state.scanIdentify = state.saved.scanIdentify;
+  if (typeof state.saved.logLayoutValues === "boolean") state.logLayoutValues = state.saved.logLayoutValues;
   if (["connection", "layout", "explorer"].includes(state.saved.ddtView)) state.ddtView = state.saved.ddtView;
   if (el.protocol) el.protocol.value = state.protocol;
   if (el.scanTimeout) el.scanTimeout.value = String(state.scanTimeout);
   if (el.scanShowAll) el.scanShowAll.checked = state.scanShowAll;
   if (el.scanIdentify) el.scanIdentify.checked = state.scanIdentify;
+  if (el.logLayoutValues) el.logLayoutValues.checked = state.logLayoutValues;
   if (el.autoRefresh) el.autoRefresh.checked = state.autoRefresh;
   if (el.refreshMs) el.refreshMs.value = String(state.refreshMs);
   if (el.zoom) el.zoom.value = state.zoomMode;
@@ -1004,6 +1010,7 @@ function createDisplay(def, root, data) {
     reqName: reqKey,
     dataName: itemKey,
     dataKey,
+    label: String(def.text || ""),
     valueNode,
     baseTitle: info,
   });
@@ -1179,6 +1186,7 @@ async function pollOnce(manual = false) {
     });
     if (generation !== state.pollGeneration) return;
     applyResults(data.results || []);
+    logLayoutValuesMarker();
     state.lastPollAt = Date.now();
     state.consecutiveErrors = 0;
     if (state.sessionActive) {
@@ -1204,6 +1212,41 @@ async function pollOnce(manual = false) {
   } finally {
     state.inFlight = false;
   }
+}
+
+function logLayoutValuesMarker() {
+  if (!state.logLayoutValues || state.displayBindings.length === 0) return;
+  const values = state.displayBindings.map((binding) => {
+    const name = String(binding.label || binding.dataName || binding.dataKey || "value")
+      .replace(/\s+/g, " ")
+      .trim();
+    const value = String(binding.valueNode?.textContent || "")
+      .replace(/\s+/g, " ")
+      .trim();
+    return `${name}=${value}`;
+  });
+  const screen = state.screenName ? ` / ${state.screenName}` : "";
+  const address = state.meta?.obd?.txIdHex ? ` ${state.meta.obd.txIdHex}` : "";
+  const label = `DDT4ALL${address} ${state.meta?.ecuname || "ECU"}${screen} | ${values.join(" | ")}`;
+
+  // Keep marker order identical to the refresh order even when polls overlap.
+  const previous = state.layoutMarkerQueue || Promise.resolve();
+  state.layoutMarkerQueue = previous
+    .then(async () => {
+      const result = await apiPost("/api/record/marker", { label });
+      if (result?.marker?.recordedToFile) {
+        state.layoutMarkerInactiveWarned = false;
+      } else if (!state.layoutMarkerInactiveWarned) {
+        state.layoutMarkerInactiveWarned = true;
+        log("warn", "Layout value markers are enabled, but no recording is active; start a recording to store them in the candump/ASC file.");
+      }
+    })
+    .catch((err) => {
+      if (!state.layoutMarkerInactiveWarned) {
+        state.layoutMarkerInactiveWarned = true;
+        log("warn", `Could not write layout value marker: ${err.message}`);
+      }
+    });
 }
 
 function applyResults(results) {
@@ -1803,6 +1846,14 @@ function bindEvents() {
   el.scanIdentify?.addEventListener("change", () => {
     state.scanIdentify = Boolean(el.scanIdentify.checked);
     savePrefs({ scanIdentify: state.scanIdentify });
+  });
+  el.logLayoutValues?.addEventListener("change", () => {
+    state.logLayoutValues = Boolean(el.logLayoutValues.checked);
+    savePrefs({ logLayoutValues: state.logLayoutValues });
+    if (state.logLayoutValues) {
+      state.layoutMarkerInactiveWarned = false;
+      log("info", "Layout values will be written as markers after each successful refresh.");
+    }
   });
   el.refreshNow?.addEventListener("click", () => pollOnce(true));
   el.refreshStatus?.addEventListener("click", () => refreshAdapterStatus(true));
