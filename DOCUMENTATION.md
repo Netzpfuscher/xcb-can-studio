@@ -1,6 +1,6 @@
 # Megane E-Tech (XCB) Multimedia CAN Bus Analysis & Decoder Guide
 
-This directory contains the XCB-specific DBC definition (`megane-etech-xcb.dbc`) and its analysis documentation. The zero-dependency `decode_xcb.py` and the raw CAN captures remain in the parent workspace (`../`) because the captures are large and are not part of the application source tree. The long `new.candump` drive also contains 25 user markers for HVAC, steering and heated-seat changes, which confirmed several previously unconfirmed signals.
+This directory contains the XCB-specific DBC definition (`megane-etech-xcb.dbc`) and its analysis documentation. The zero-dependency `decode_xcb.py` remains in the parent workspace (`../`); the raw CAN captures are in `workspace/` and are intentionally git-ignored because of their size. The long `new.candump` drive also contains 25 user markers for HVAC, steering and heated-seat changes, which confirmed several previously unconfirmed signals.
 
 ---
 
@@ -8,9 +8,9 @@ This directory contains the XCB-specific DBC definition (`megane-etech-xcb.dbc`)
 
 | File | Description |
 | :--- | :--- |
-| `../trace_20261207_164812.asc` | Vector ASC v8.5.0 trace (`12.555 s`, `24,578` standard 11-bit `Rx` frames, `267` unique CAN IDs, ~`1,958 frames/s`). Note: the `Mon Dec 07 2026` header timestamp comes from the logging tool clock, not the vehicle. |
-| `../new.candump` | 734 s / 1,540,556-frame drive capture (`297` IDs) with 25 markers: temp up/down, steer left/right, fan up/down, HVAC Auto, and heated-seat levels. Used to confirm the climate/seat signals below. |
-| `../easylink-all.dbc` | Reference DBC from the older Renault Easylink CSM telegram table (`265` messages, all raw `scale=1, offset=0`, no units/`VAL_`). |
+| `workspace/trace_20261207_164812.asc` | Vector ASC v8.5.0 trace (`12.555 s`, `24,578` standard 11-bit `Rx` frames, `267` unique CAN IDs, ~`1,958 frames/s`). Note: the `Mon Dec 07 2026` header timestamp comes from the logging tool clock, not the vehicle. |
+| `workspace/new.candump` | 734 s / 1,540,556-frame drive capture (`297` IDs) with 25 markers: temp up/down, steer left/right, fan up/down, HVAC Auto, and heated-seat levels. Used to confirm the climate/seat signals below. |
+| `workspace/easylink-all.dbc` | Reference DBC from the older Renault Easylink CSM telegram table (`265` messages, all raw `scale=1, offset=0`, no units/`VAL_`). |
 | `megane-etech-xcb.dbc` | New XCB-specific Vector DBC with verified/candidate scalings, units, E2E CRC/counter fields, and reassigned LBC battery cell frames (`61` mapped messages covering confirmed & candidate XCB signals). |
 | `../decode_xcb.py` | Pure Python 3 (stdlib-only) decoder supporting Vector `.asc` and Linux `candump` logs, DBC decoding, E2E CRC-8 verification, filtering, CSV export, and JSON export. |
 | `DOCUMENTATION.md` | This document (inside `xcb-can-studio/`). |
@@ -139,34 +139,34 @@ The following `16` CAN IDs were verified to pass **100%** against **CRC-8 SAE-J1
 
 ### Print full summary + 96-cell voltage map
 ```bash
-python3 ../decode_xcb.py ../trace_20261207_164812.asc
+python3 ../decode_xcb.py workspace/trace_20261207_164812.asc
 ```
 
 ### Verify E2E CRC-8 checksums (and omit the 96-cell grid)
 ```bash
-python3 ../decode_xcb.py ../trace_20261207_164812.asc --verify-e2e --no-cells
+python3 ../decode_xcb.py workspace/trace_20261207_164812.asc --verify-e2e --no-cells
 ```
 
 ### Inspect min/max/first/last values for all mapped DBC messages
 ```bash
-python3 ../decode_xcb.py ../trace_20261207_164812.asc --signals
+python3 ../decode_xcb.py workspace/trace_20261207_164812.asc --signals
 ```
 
 ### Filter specific CAN IDs or message names
 ```bash
-python3 ../decode_xcb.py ../trace_20261207_164812.asc --filter 0x429,0x6C9,0x6DB,0x5BA
-python3 ../decode_xcb.py ../trace_20261207_164812.asc --filter LBC
+python3 ../decode_xcb.py workspace/trace_20261207_164812.asc --filter 0x429,0x6C9,0x6DB,0x5BA
+python3 ../decode_xcb.py workspace/trace_20261207_164812.asc --filter LBC
 ```
 
 ### Export decoded signal samples to CSV or JSON
 ```bash
-python3 ../decode_xcb.py ../trace_20261207_164812.asc --csv decoded.csv
-python3 ../decode_xcb.py ../trace_20261207_164812.asc --json summary.json
+python3 ../decode_xcb.py workspace/trace_20261207_164812.asc --csv decoded.csv
+python3 ../decode_xcb.py workspace/trace_20261207_164812.asc --json summary.json
 ```
 
 ### Use with a different DBC or Linux `candump` log
 ```bash
-python3 ../decode_xcb.py ../my_candump.log --dbc megane-etech-xcb.dbc
+python3 ../decode_xcb.py workspace/my_candump.log --dbc megane-etech-xcb.dbc
 ```
 
 ---
@@ -197,11 +197,11 @@ npm start
 
 ---
 
-## 6. Cross-Reference: `older.candump` + `history.csv` + `trace_20261207_164812.asc`
+## 6. Cross-Reference: `workspace/older.candump` + `workspace/history.csv` + `workspace/trace_20261207_164812.asc`
 
-Comparing `older.candump` (`2026-12-07T14:36:30Z–14:36:52Z`, `22.675 s`, `47,019` frames, `271` IDs) against `history.csv` (Home Assistant Renault cloud export) and `trace_20261207_164812.asc` (recorded after the ~6.68 km drive around `15:07–15:50Z`) confirms exact physical meanings and scalings for several signals:
+Comparing `workspace/older.candump` (`2026-12-07T14:36:30Z–14:36:52Z`, `22.675 s`, `47,019` frames, `271` IDs) against `workspace/history.csv` (Home Assistant Renault cloud export) and `workspace/trace_20261207_164812.asc` (recorded after the ~6.68 km drive around `15:07–15:50Z`) confirms exact physical meanings and scalings for several signals:
 
-| Metric | `older.candump` (`14:36:30Z`) | `history.csv` | `../trace_20261207_164812.asc` | CAN Source |
+| Metric | `workspace/older.candump` (`14:36:30Z`) | `workspace/history.csv` | `workspace/trace_20261207_164812.asc` | CAN Source |
 | :--- | :--- | :--- | :--- | :--- |
 | **Odometer** | `47,091.19 km` | `47,091 km` (`14:00Z`) -> `47,098 km` (`15:07Z`) | `47,097.87 km` | `0x439` `DistanceTotalizer` (`15\|28@0+ * 0.01`) |
 | **HV SoC** | `47.0 %` (`0x5E`) | `47%` (`14:00Z`) -> `45%` (`15:07Z`) | `45.0 %` (`0x5A`) | `0x429` (`14\|7@0+ * 0.5`), `0x5F6` (`23\|8@0+ * 0.5`) |

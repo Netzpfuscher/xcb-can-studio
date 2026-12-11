@@ -194,3 +194,18 @@ test("still serves the main application page", async () => {
   const html = await res.text();
   assert.match(html, /XCB CAN Studio/);
 });
+
+test("workspace exposes the project XCB DBC and serves it", async () => {
+  const { res, body } = await getJson("/api/workspace-files");
+  assert.equal(res.status, 200);
+  assert.ok(body.workspaceDir.endsWith("/workspace"));
+
+  const dbc = body.dbcs.find((item) => item.name === "megane-etech-xcb.dbc");
+  assert.ok(dbc, "project DBC should be listed in the workspace DBC picker");
+  assert.ok(dbc.size > 1000);
+
+  const file = await fetch(`${base}/api/workspace-file?name=megane-etech-xcb.dbc`);
+  assert.equal(file.status, 200);
+  const text = await file.text();
+  assert.match(text, /VERSION "XCB_/);
+});

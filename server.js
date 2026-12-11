@@ -17,8 +17,13 @@ const { Ddt4allService, Ddt4allError } = require("./lib/ddt4all/service");
 const { createVirtualEcus } = require("./lib/ddt4all/virtualEcus");
 
 const PUBLIC_DIR = path.join(__dirname, "public");
-const DEFAULT_WORKSPACE_DIR = fs.existsSync(path.join(__dirname, "..", "workspace"))
-  ? path.join(__dirname, "..", "workspace")
+const PROJECT_DBC_PATH = path.join(__dirname, "megane-etech-xcb.dbc");
+const PROJECT_WORKSPACE_DIR = path.join(__dirname, "workspace");
+const RELEASE_WORKSPACE_DIR = path.join(__dirname, "..", "workspace");
+const DEFAULT_WORKSPACE_DIR = fs.existsSync(PROJECT_WORKSPACE_DIR)
+  ? PROJECT_WORKSPACE_DIR
+  : fs.existsSync(RELEASE_WORKSPACE_DIR)
+  ? RELEASE_WORKSPACE_DIR
   : path.resolve(__dirname, "..");
 const WORKSPACE_DIR = process.env.XCB_WORKSPACE_DIR
   ? path.resolve(process.env.XCB_WORKSPACE_DIR)
@@ -189,6 +194,13 @@ function listWorkspaceFiles() {
     if (ext === ".dbc") dbcs.push(item);
     else traces.push(item);
   }
+  // The tracked XCB DBC lives at the project root; expose it through the same
+  // DBC picker without duplicating the file in the (git-ignored) workspace.
+  const projectDbcName = path.basename(PROJECT_DBC_PATH);
+  if (fs.existsSync(PROJECT_DBC_PATH) && !dbcs.some((item) => item.name === projectDbcName)) {
+    const stat = fs.statSync(PROJECT_DBC_PATH);
+    dbcs.push({ name: projectDbcName, size: stat.size, mtime: stat.mtime.toISOString(), project: true });
+  }
   traces.sort((a, b) => a.name.localeCompare(b.name));
   dbcs.sort((a, b) => a.name.localeCompare(b.name));
   return { workspaceDir: WORKSPACE_DIR, traces, dbcs };
@@ -255,7 +267,10 @@ function createServer() {
         if (!base || base !== name || !ALLOWED_EXTS.has(ext)) {
           return sendJson(res, 400, { error: "Invalid file name" });
         }
-        const fullPath = path.join(WORKSPACE_DIR, base);
+        let fullPath = path.join(WORKSPACE_DIR, base);
+        if (!fs.existsSync(fullPath) && base === path.basename(PROJECT_DBC_PATH) && fs.existsSync(PROJECT_DBC_PATH)) {
+          fullPath = PROJECT_DBC_PATH;
+        }
         if (!fs.existsSync(fullPath)) {
           return sendJson(res, 404, { error: "File not found" });
         }

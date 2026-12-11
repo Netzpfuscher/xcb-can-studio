@@ -49,7 +49,7 @@ You can also run `node server.js` directly.
 | Variable | Default | Purpose |
 | :--- | :--- | :--- |
 | `PORT` | `3456` | HTTP port. The Windows launcher automatically tries the next free port. |
-| `XCB_WORKSPACE_DIR` | parent project folder | Folder used for trace/DBC files, recordings, and markers. |
+| `XCB_WORKSPACE_DIR` | `xcb-can-studio/workspace` | Folder used for trace/DBC files, recordings, and markers. |
 
 Example:
 
@@ -74,7 +74,7 @@ The Windows bundle does not require Node.js, npm, or Python for the **Virtual** 
 
 ### 1. Chart & Gauges
 
-- Load and play `.asc` or `candump` traces.
+- Load and play `.asc` or `candump` traces from `workspace/`.
 - Play, pause, loop, and scrub with a configurable timebase from `0.1x` to `10x`.
 - Sliding chart windows of 2 s, 5 s, 10 s, or the full trace.
 - Add any decoded signal as a chart line, with optional 0–100 % normalization.
@@ -205,20 +205,20 @@ The repository includes:
 
 The DBC currently contains **61 mapped messages**.
 
-The raw traces and the standalone Python decoder remain in the parent workspace:
+The raw traces live in the git-ignored `workspace/` folder; the standalone decoder remains in the parent:
 
 ```text
+workspace/new.candump
+workspace/older.candump
+workspace/trace_20261207_164812.asc
+workspace/easylink-all.dbc
 ../decode_xcb.py
-../new.candump
-../older.candump
-../trace_20261207_164812.asc
-../easylink-all.dbc
 ```
 
 `decode_xcb.py` automatically finds the DBC at its new project location. Example, from the project directory:
 
 ```bash
-python3 ../decode_xcb.py ../new.candump --signals --filter 0x5C2,0x611
+python3 ../decode_xcb.py workspace/new.candump --signals --filter 0x5C2,0x611
 ```
 
 The CAN analysis is community reverse engineering, not an official Renault document. Treat candidate signals and scales as provisional until verified on the vehicle.
@@ -248,7 +248,8 @@ xcb-can-studio/
 │   ├── replayer.js
 │   ├── obd/                  ISO-TP, UDS, OBD, virtual ECU
 │   └── ddt4all/              ZIP reader, codec, catalog, service, virtual ECUs
-├── test/                     53 Node tests
+├── test/                     54 Node tests
+├── workspace/                traces, recordings and markers (git-ignored)
 ├── ecu_def/ecu.zip           DDT4all database (user-provided, not in git)
 ├── release/                  portable Windows build assets
 ├── megane-etech-xcb.dbc      XCB DBC
@@ -264,7 +265,7 @@ xcb-can-studio/
 npm test
 ```
 
-Current suite: **53 tests passing**, covering the bit-timing calculator, ZIP reader, DDT4all codec/catalog/service/API, SLCAN feedback handling, and the virtual ECUs.
+Current suite: **54 tests passing**, covering the bit-timing calculator, ZIP reader, DDT4all codec/catalog/service/API, SLCAN feedback handling, and the virtual ECUs.
 
 ---
 

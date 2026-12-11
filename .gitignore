@@ -1,2 +1,4 @@
 
 ecu_def/
+workspace/*
+!workspace/README.txt
