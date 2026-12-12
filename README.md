@@ -80,6 +80,7 @@ The Windows bundle does not require Node.js, npm, or Python for the **Virtual** 
 - Sliding chart windows of 2 s, 5 s, 10 s, or the full trace.
 - Add any decoded signal as a chart line, with optional 0–100 % normalization.
 - Add radial SVG gauges.
+- Toggle **Markers** in the chart header to hide marker lines and labels when a trace contains many events.
 - Drag a span on the chart to zoom into that time range; double-click or **Reset Zoom** to return.
 - Click the chart to move the playback cursor to that point and refresh the gauge/bitfield values.
 - Slow signals (1 Hz and below) are held at their last known value, including at the left/right chart edges.

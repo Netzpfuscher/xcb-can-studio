@@ -84,6 +84,7 @@ const state = {
   loop: true,
   lastRafTs: null,
   normalizedChart: false,
+  showChartMarkers: true,
 
   sidebarFilter: "all",
   sidebarSearch: "",
@@ -140,6 +141,7 @@ const el = {
   chartLegend: document.getElementById("chartLegend"),
   chartModeBadge: document.getElementById("chartModeBadge"),
   chkNormalize: document.getElementById("chkNormalize"),
+  chkShowMarkers: document.getElementById("chkShowMarkers"),
   btnClearChart: document.getElementById("btnClearChart"),
   btnResetZoom: document.getElementById("btnResetZoom"),
   chartZoomBadge: document.getElementById("chartZoomBadge"),
@@ -1054,7 +1056,11 @@ function renderChartAndGauges() {
     };
   });
 
-  const markers = state.liveHwMode ? state.liveMarkers : state.trace.meta?.markers || [];
+  const markers = state.showChartMarkers
+    ? state.liveHwMode
+      ? state.liveMarkers
+      : state.trace.meta?.markers || []
+    : [];
 
   chart.setData({
     series,
@@ -2132,6 +2138,8 @@ function applySavedLayout(name) {
   if (lay.chartOptions) {
     state.normalizedChart = Boolean(lay.chartOptions.normalized);
     el.chkNormalize.checked = state.normalizedChart;
+    state.showChartMarkers = lay.chartOptions.showMarkers !== false;
+    el.chkShowMarkers.checked = state.showChartMarkers;
     state.windowSec = lay.chartOptions.windowSec || "5";
     el.windowSelect.value = state.windowSec;
     if (lay.chartOptions.customWindowSec) {
@@ -2367,6 +2375,11 @@ function bindEvents() {
     renderChartAndGauges();
   });
 
+  el.chkShowMarkers.addEventListener("change", () => {
+    state.showChartMarkers = el.chkShowMarkers.checked;
+    renderChartAndGauges();
+  });
+
   el.btnResetZoom.addEventListener("click", () => {
     resetChartZoom();
   });
@@ -2459,6 +2472,7 @@ function bindEvents() {
       })),
       chartOptions: {
         normalized: state.normalizedChart,
+        showMarkers: state.showChartMarkers,
         windowSec: state.windowSec,
         customWindowSec: state.customWindowSec,
       },
