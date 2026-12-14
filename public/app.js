@@ -1074,16 +1074,22 @@ function renderChartAndGauges() {
     normalized: state.normalizedChart,
   });
 
-  el.chartLegend.innerHTML = state.chartSignals
-    .map(
-      (s) => `
+  // Do not rebuild the legend on every live frame. Replacing the buttons
+  // between pointerdown and click makes the first click appear to be lost.
+  const legendSignature = state.chartSignals.map((s) => `${s.key}|${s.color}|${s.label}`).join(";");
+  if (el.chartLegend.dataset.signature !== legendSignature) {
+    el.chartLegend.dataset.signature = legendSignature;
+    el.chartLegend.innerHTML = state.chartSignals
+      .map(
+        (s) => `
       <span class="legend-pill">
         <span class="tt-dot" style="background:${s.color}"></span>
         <span>${escapeHtml(s.label)}</span>
         <button data-remove-chart="${escapeHtml(s.key)}" title="Remove from chart">&times;</button>
       </span>`
-    )
-    .join("");
+      )
+      .join("");
+  }
 
   if (state.gauges.length === 0) {
     state.lastGaugeSignature = "";
