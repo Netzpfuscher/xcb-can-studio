@@ -85,7 +85,7 @@ The Windows bundle does not require Node.js, npm, or Python for the **Virtual** 
 - Click the chart to move the playback cursor to that point and refresh the gauge/bitfield values.
 - Slow signals (1 Hz and below) are held at their last known value, including at the left/right chart edges.
 - Use **Normalize (0–100 %)** when plotting signals with very different units (for example pack voltage and vehicle speed) so each signal gets its own vertical scale; leave it off for raw values on a shared axis.
-- Save and load complete chart/gauge/bitfield/battery-map layouts.
+- Save and load complete chart/gauge/bitfield/battery-map layouts. The selected layout is restored on startup; with **(none)** selected, the chart and gauges start empty.
 
 ### 2. Files & Metadata
 

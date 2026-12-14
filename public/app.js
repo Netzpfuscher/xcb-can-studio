@@ -62,6 +62,7 @@ const state = {
   gauges: [],
   lastGaugeSignature: "",
   savedLayouts: {},
+  selectedLayout: "",
   liveMarkers: [],
   batteryConfig: {
     sourceMode: "dbc_pattern",
@@ -145,7 +146,6 @@ const el = {
   btnClearChart: document.getElementById("btnClearChart"),
   btnResetZoom: document.getElementById("btnResetZoom"),
   chartZoomBadge: document.getElementById("chartZoomBadge"),
-  btnPresetGauges: document.getElementById("btnPresetGauges"),
   btnClearGauges: document.getElementById("btnClearGauges"),
   gaugesGrid: document.getElementById("gaugesGrid"),
   layoutSelect: document.getElementById("layoutSelect"),
@@ -315,7 +315,17 @@ const chart = new TimeSeriesChart(el.mainChart, el.chartTooltip, {
 async function init() {
   bindEvents();
   connectSse();
-  await Promise.all([loadWorkspaceList(true), scanAdapters(), fetchSavedLayouts(), fetchShortcuts()]);
+  state.selectedLayout = localStorage.getItem("xcb.selectedLayout") || "";
+  await fetchSavedLayouts();
+  await loadWorkspaceList(true);
+  if (state.selectedLayout && state.savedLayouts[state.selectedLayout]) {
+    applySavedLayout(state.selectedLayout);
+  } else if (state.selectedLayout) {
+    state.selectedLayout = "";
+    localStorage.removeItem("xcb.selectedLayout");
+    renderLayoutSelect();
+  }
+  await Promise.all([scanAdapters(), fetchShortcuts()]);
   requestAnimationFrame(rafLoop);
 }
 
@@ -409,10 +419,6 @@ function applyTraceText(text, name, fileInfo = null) {
   el.timelineSlider.min = String(state.trace.tStart);
   el.timelineSlider.max = String(Math.max(state.trace.tEnd, state.trace.tStart + 0.001));
   el.timelineSlider.value = String(state.simTime);
-
-  if (state.chartSignals.length === 0 && state.gauges.length === 0 && state.dbc.size > 0) {
-    loadPresetSelections();
-  }
 
   const firstId =
     Array.from(state.trace.byId.keys())
@@ -548,34 +554,6 @@ function renderFileMetadata() {
     el.dbcMetaGrid.innerHTML = `<div style="color:var(--text-muted);grid-column:span 2;">Select or upload a DBC file to inspect metadata.</div>`;
     el.dbcPreviewBody.innerHTML = "";
   }
-}
-
-function loadPresetSelections() {
-  const tryAddChart = (cid, sigName) => {
-    const msg = state.dbc.get(cid);
-    const sig = msg?.signals.find((s) => s.name === sigName);
-    if (sig) addSignalToChart(cid, sig, false);
-  };
-  const tryAddGauge = (cid, sigName, min, max) => {
-    const msg = state.dbc.get(cid);
-    const sig = msg?.signals.find((s) => s.name === sigName);
-    if (sig) addSignalToGauge(cid, sig, min, max, false);
-  };
-
-  // Default chart view: a single, raw vehicle-speed trace. This keeps the
-  // first view readable and makes click/zoom behaviour obvious.
-  tryAddChart(0x289, "VehicleSpeedA3_Raw");
-
-  tryAddGauge(0x429, "HV_SoC", 0, 100);
-  tryAddGauge(0x6db, "HV_BatterySOH", 0, 100);
-  tryAddGauge(0x6c9, "HV_PackVoltage", 280, 420);
-  tryAddGauge(0x453, "BatteryVoltage_12V", 10, 15);
-  tryAddGauge(0x5ba, "TirePressure_FL", 0, 3.5);
-  tryAddGauge(0x5c2, "CabinTempCurrent", -10, 40);
-
-  const pbMsg = state.dbc.get(0x451);
-  const pbSig = pbMsg?.signals.find((s) => s.name === "ParkingBrakeStatus");
-  if (pbSig) addSignalToGauge(0x451, pbSig, 0, 3, false, "bitfield");
 }
 
 // ---------------------------------------------------------------------------
@@ -1106,10 +1084,6 @@ function renderChartAndGauges() {
       </span>`
     )
     .join("");
-
-  el.chartLegend.querySelectorAll("[data-remove-chart]").forEach((btn) => {
-    btn.addEventListener("click", () => removeSignalFromChart(btn.dataset.removeChart));
-  });
 
   if (state.gauges.length === 0) {
     state.lastGaugeSignature = "";
@@ -2125,10 +2099,11 @@ async function fetchSavedLayouts() {
 
 function renderLayoutSelect() {
   const names = Object.keys(state.savedLayouts).sort();
+  const current = state.selectedLayout && names.includes(state.selectedLayout) ? state.selectedLayout : "";
   el.layoutSelect.innerHTML =
-    names.length === 0
-      ? `<option value="">(no saved layouts)</option>`
-      : names.map((n) => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join("");
+    `<option value="">(none)</option>` +
+    names.map((n) => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join("");
+  el.layoutSelect.value = current;
 }
 
 function applySavedLayout(name) {
@@ -2416,6 +2391,12 @@ function bindEvents() {
     resetChartZoom();
   });
 
+  el.chartLegend.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-remove-chart]");
+    if (!button) return;
+    removeSignalFromChart(button.dataset.removeChart);
+  });
+
   el.btnClearChart.addEventListener("click", () => {
     state.chartSignals = [];
     renderSidebar();
@@ -2424,14 +2405,6 @@ function bindEvents() {
 
   el.btnClearGauges.addEventListener("click", () => {
     state.gauges = [];
-    renderSidebar();
-    renderChartAndGauges();
-  });
-
-  el.btnPresetGauges.addEventListener("click", () => {
-    state.gauges = [];
-    state.lastGaugeSignature = "";
-    loadPresetSelections();
     renderSidebar();
     renderChartAndGauges();
   });
@@ -2485,7 +2458,16 @@ function bindEvents() {
 
   // Saved Layouts
   el.btnLoadLayout.addEventListener("click", () => {
-    if (el.layoutSelect.value) applySavedLayout(el.layoutSelect.value);
+    if (!el.layoutSelect.value) return;
+    state.selectedLayout = el.layoutSelect.value;
+    localStorage.setItem("xcb.selectedLayout", state.selectedLayout);
+    applySavedLayout(state.selectedLayout);
+  });
+
+  el.layoutSelect.addEventListener("change", () => {
+    state.selectedLayout = el.layoutSelect.value;
+    if (state.selectedLayout) localStorage.setItem("xcb.selectedLayout", state.selectedLayout);
+    else localStorage.removeItem("xcb.selectedLayout");
   });
 
   el.btnSaveLayout.addEventListener("click", async () => {
@@ -2513,8 +2495,9 @@ function bindEvents() {
     try {
       const res = await apiPost("/api/layouts", { name: name.trim(), layout });
       state.savedLayouts = res.layouts || {};
+      state.selectedLayout = name.trim();
+      localStorage.setItem("xcb.selectedLayout", state.selectedLayout);
       renderLayoutSelect();
-      el.layoutSelect.value = name.trim();
     } catch (err) {
       window.alert(`Failed to save layout: ${err.message}`);
     }
@@ -2526,6 +2509,10 @@ function bindEvents() {
     try {
       const res = await apiPost("/api/layouts", { action: "delete", name });
       state.savedLayouts = res.layouts || {};
+      if (!state.savedLayouts[state.selectedLayout]) {
+        state.selectedLayout = "";
+        localStorage.removeItem("xcb.selectedLayout");
+      }
       renderLayoutSelect();
     } catch (err) {
       window.alert(`Failed to delete layout: ${err.message}`);
@@ -2672,9 +2659,6 @@ function bindEvents() {
     if (state.windowSec === "full") {
       state.windowSec = "10";
       el.windowSelect.value = "10";
-    }
-    if (state.chartSignals.length === 0 && state.gauges.length === 0 && state.dbc.size > 0) {
-      loadPresetSelections();
     }
     refreshAllAfterLoad();
   }
