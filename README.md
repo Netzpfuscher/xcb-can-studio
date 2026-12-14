@@ -304,7 +304,7 @@ The Virtual transport attaches:
 | HVAC | `0x18DA98F1 → 0x18DAF198` | 29-bit DDT4all |
 | OBD-II ECM | `0x7E0 → 0x7E8` | SAE J1979 |
 
-Virtual ECU scan results are marked **Virtual**. Use **Show non-matching ECUs** to see every DDT4all definition stored at the same address.
+Virtual ECU scan results are marked **Virtual**. The scan initially shows only the closest match per responding address; click **Exact** or **~Approx** under **Fit** to expand every DDT4all definition stored at that address.
 
 The virtual CAN traffic generator runs at a **2000 frame/s** target and emits 39 IDs, including vehicle/wheel speed, torque, brake/accelerator/steering, SoC, pack voltage, HV current, 96 cell voltages, DCDC values, motor speed, gear direction, HVAC, 12 V voltage, and a CAN-FD example frame.
 

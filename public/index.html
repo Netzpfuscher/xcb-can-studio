@@ -836,9 +836,7 @@
                     <label class="ddt-check" title="Read the ECU identification DIDs (diagnostic version, supplier, software and version) and match them against the selected car's ECU definitions.">
                       <input type="checkbox" id="ddtScanIdentify" checked /> Identify versions
                     </label>
-                    <label class="ddt-check" title="By default only exact/approximate version matches are listed. Enable this to show every DDT4all definition stored at the same address.">
-                      <input type="checkbox" id="ddtScanShowAll" /> Show non-matching ECUs
-                    </label>
+                    <span style="font-size:11px;color:var(--text-dim);">Click Exact/~Approx to show all versions</span>
                     <button id="ddtScan" class="btn btn-green btn-sm" title="Probe every CAN request/response pair registered for the selected car and list the ECUs that answer">Scan ECUs</button>
                     <button id="ddtScanStop" class="btn btn-sm" disabled title="Stop the ECU scan after the current probe">Stop Scan</button>
                   </div>
@@ -847,9 +845,10 @@
                   Probes all Classic CAN and 29-bit address pairs registered for the selected car with UDS <code>TesterPresent</code>.
                   A negative UDS response still counts as a found ECU. When <strong>Identify versions</strong> is enabled, the scan also reads
                   <code>22 F1 A0</code>, <code>22 F1 8A</code>, <code>22 F1 94</code> and <code>22 F1 95</code> and matches the real ECU against
-                  the DDT4all <code>autoidents</code>; <code>10 C0</code>/<code>21 80</code> is used as fallback. Select a result to load that
-                  ECU definition and open its Layout. Multiple <strong>Exact</strong> rows at one address can be normal: some DDT4all definitions
-                  list cumulative software versions, so more than one file may cover the same ECU identity.
+                  the DDT4all <code>autoidents</code>; <code>10 C0</code>/<code>21 80</code> is used as fallback. Only the closest match per
+                  address is shown initially. Click <strong>Exact</strong> or <strong>~Approx</strong> under <strong>Fit</strong> to show every
+                  DDT4all version stored at that address; select a row to load it and open its Layout. Multiple <strong>Exact</strong> matches
+                  at one address can be normal: some definitions list cumulative software versions.
                 </p>
                 <div id="ddtScanProgressText" class="ddt-scan-progress">Select a car, then click <strong>Scan ECUs</strong>.</div>
                 <div class="busload-track"><div id="ddtScanProgressBar" class="busload-fill" style="width:0%;background:var(--accent);"></div></div>

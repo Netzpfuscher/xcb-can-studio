@@ -31,7 +31,6 @@ const el = {
   scan: document.getElementById("ddtScan"),
   scanStop: document.getElementById("ddtScanStop"),
   scanTimeout: document.getElementById("ddtScanTimeout"),
-  scanShowAll: document.getElementById("ddtScanShowAll"),
   scanIdentify: document.getElementById("ddtScanIdentify"),
   scanBadge: document.getElementById("ddtScanBadge"),
   scanProgressText: document.getElementById("ddtScanProgressText"),
@@ -86,8 +85,8 @@ const state = {
   scanToken: 0,
   scanTargets: [],
   scanResults: [],
+  scanExpanded: new Set(),
   scanSelected: null,
-  scanShowAll: false,
   scanIdentify: true,
   scanTimeout: 150,
   pollTimer: null,
@@ -219,7 +218,6 @@ function updateSessionButtons() {
   if (el.scan) el.scan.disabled = !busReady || !el.car?.value || state.scanning;
   if (el.scanStop) el.scanStop.disabled = !state.scanning;
   if (el.scanTimeout) el.scanTimeout.disabled = state.scanning;
-  if (el.scanShowAll) el.scanShowAll.disabled = state.scanning;
   if (el.scanIdentify) el.scanIdentify.disabled = state.scanning;
 }
 
@@ -291,6 +289,7 @@ function setScanBadge(text, kind = "info") {
 function clearScanResults(message) {
   state.scanTargets = [];
   state.scanResults = [];
+  state.scanExpanded.clear();
   if (el.scanBody) {
     el.scanBody.innerHTML = `<tr><td colspan="6" style="color:var(--text-muted);">No scan run yet.</td></tr>`;
   }
@@ -302,44 +301,99 @@ function clearScanResults(message) {
   updateSessionButtons();
 }
 
-function visibleScanResults() {
-  return state.scanResults.filter((row) => {
-    if (state.scanShowAll) return true;
-    // Always show exact/approximate version matches, unknown-ECU summaries,
-    // and address-only results when identification was not possible.
-    return row.matchKind !== "none" || !row.href;
-  });
+function scanGroupKey(row) {
+  return `${row.txIdHex}:${row.rxIdHex}:${row.ext ? 1 : 0}`;
 }
 
-function scanFitCell(row) {
+function scanGroups() {
+  const groups = new Map();
+  for (const row of state.scanResults) {
+    const key = row.groupKey || scanGroupKey(row);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(row);
+  }
+  return groups;
+}
+
+function scanRowSort(a, b) {
+  const rank = { exact: 0, approximate: 1, unverified: 2, none: 3 };
+  const aRank = a.href === null ? -1 : rank[a.matchKind] ?? 4;
+  const bRank = b.href === null ? -1 : rank[b.matchKind] ?? 4;
+  if (aRank !== bRank) return aRank - bRank;
+  const aScore = a.matchScore ?? a.matchDelta ?? Number.MAX_SAFE_INTEGER;
+  const bScore = b.matchScore ?? b.matchDelta ?? Number.MAX_SAFE_INTEGER;
+  if (aScore !== bScore) return aScore - bScore;
+  return String(a.ecuname || "").localeCompare(String(b.ecuname || ""));
+}
+
+function closestScanRow(rows) {
+  const sorted = rows.slice().sort(scanRowSort);
+  return sorted[0] || null;
+}
+
+function visibleScanResults() {
+  const rows = [];
+  for (const [groupKey, groupRows] of scanGroups()) {
+    if (state.scanExpanded.has(groupKey)) {
+      rows.push(...groupRows.slice().sort(scanRowSort));
+    } else {
+      const closest = closestScanRow(groupRows);
+      if (closest) rows.push(closest);
+    }
+  }
+  return rows;
+}
+
+function scanFitCell(row, context = {}) {
   const kind = row.matchKind || "unverified";
   const info = row.identity
     ? `Diag ${row.identity.diagVersion} · ${row.identity.supplier} · Soft ${row.identity.soft} · Version ${row.identity.version}`
     : "";
+  const groupSize = Number(context.groupSize) || 1;
+  const expandable = groupSize > 1;
+  const expanded = Boolean(context.expanded);
+  const chevron = expandable ? (expanded ? " ▾" : " ▸") : "";
   if (kind === "exact") {
-    const count = Number(row.exactGroupSize) || 1;
-    const title = count > 1
-      ? `${info} · ${count} definitions at this address share this identity (cumulative autoidents)`
-      : info;
-    return `<span class="ddt-pill exact" title="${escapeHtml(title)}">Exact${count > 1 ? ` (${count})` : ""}</span>`;
+    const count = Number(context.exactCount) || 1;
+    const baseClass = "ddt-pill exact";
+    if (expandable) {
+      return `<button type="button" class="${baseClass} scan-fit-toggle" data-scan-toggle="${escapeHtml(context.groupKey)}" aria-expanded="${expanded}" title="${escapeHtml(`${info} · ${count > 1 ? `${count} definitions at this address share this identity; ` : ""}${expanded ? "click to collapse" : `click to show all ${groupSize} versions`}`)}">Exact${count > 1 ? ` (${count})` : ""}${chevron}</button>`;
+    }
+    return `<span class="${baseClass}" title="${escapeHtml(info)}">Exact${count > 1 ? ` (${count})` : ""}</span>`;
   }
   if (kind === "approximate") {
     const score = row.matchScore ?? row.matchDelta;
-    return `<span class="ddt-pill approx" title="${escapeHtml(`${info} · definition ${row.definitionVersion || "?"}${Number.isFinite(score) ? ` · weighted distance ${score}` : ""}`)}">~Approx</span>`;
+    const title = `${info} · definition ${row.definitionVersion || "?"}${Number.isFinite(score) ? ` · weighted distance ${score}` : ""}${expandable ? ` · ${expanded ? "click to collapse" : `click to show all ${groupSize} versions`}` : ""}`;
+    const pill = `<span class="ddt-pill approx" title="${escapeHtml(title)}">~Approx</span>`;
+    if (!expandable) return pill;
+    return `<button type="button" class="ddt-pill approx scan-fit-toggle" data-scan-toggle="${escapeHtml(context.groupKey)}" aria-expanded="${expanded}" title="${escapeHtml(title)}">~Approx${chevron}</button>`;
   }
   if (kind === "none") {
-    return `<span class="ddt-pill nomatch" title="${escapeHtml(info)}">No match</span>`;
+    const title = `${info}${expandable ? ` · ${expanded ? "click to collapse" : `click to show all ${groupSize} versions`}` : ""}`;
+    const pill = `<span class="ddt-pill nomatch" title="${escapeHtml(title)}">No match</span>`;
+    if (!expandable) return pill;
+    return `<button type="button" class="ddt-pill nomatch scan-fit-toggle" data-scan-toggle="${escapeHtml(context.groupKey)}" aria-expanded="${expanded}" title="${escapeHtml(title)}">No match${chevron}</button>`;
   }
-  return `<span class="ddt-pill unverified" title="ECU responded, but no identification data was available">Unverified</span>`;
+  const title = `ECU responded, but no identification data was available${expandable ? ` · ${expanded ? "click to collapse" : `click to show all ${groupSize} versions`}` : ""}`;
+  const pill = `<span class="ddt-pill unverified" title="${escapeHtml(title)}">Unverified</span>`;
+  if (!expandable) return pill;
+  return `<button type="button" class="ddt-pill unverified scan-fit-toggle" data-scan-toggle="${escapeHtml(context.groupKey)}" aria-expanded="${expanded}" title="${escapeHtml(title)}">Unverified${chevron}</button>`;
 }
 
 function updateScanSummary() {
   if (state.scanning || !el.scanProgressText) return;
   if (!state.scanResults.length) return;
+  const groups = scanGroups();
   const visible = visibleScanResults();
   const hidden = state.scanResults.length - visible.length;
-  const addresses = new Set(state.scanResults.map((row) => `${row.txIdHex}:${row.rxIdHex}`)).size;
-  el.scanProgressText.textContent = `${addresses} responding address pair(s) · ${visible.length} ECU definition(s) shown${hidden ? ` · ${hidden} non-matching hidden` : ""}.`;
+  el.scanProgressText.textContent = `${groups.size} responding address pair(s) · ${visible.length} row(s) shown · ${state.scanResults.length} version(s) total${hidden ? ` · ${hidden} collapsed` : ""}. Click Exact/~Approx under Fit to expand all versions.`;
+}
+
+function toggleScanGroup(groupKey) {
+  if (state.scanExpanded.has(groupKey)) state.scanExpanded.delete(groupKey);
+  else state.scanExpanded.add(groupKey);
+  renderScanResults();
+  updateScanSummary();
 }
 
 function renderScanResults() {
@@ -349,20 +403,38 @@ function renderScanResults() {
     el.scanBody.innerHTML = `<tr><td colspan="6" style="color:var(--text-muted);">No ECUs responded so far.</td></tr>`;
     return;
   }
+  const groups = scanGroups();
+  const exactCounts = new Map();
+  for (const [key, groupRows] of groups) {
+    exactCounts.set(key, groupRows.filter((row) => row.matchKind === "exact").length);
+  }
   el.scanBody.innerHTML = rows
-    .map(
-      (result) => `<tr class="${state.scanSelected === result.href ? "selected" : ""}">
+    .map((result) => {
+      const groupKey = result.groupKey || scanGroupKey(result);
+      const context = {
+        groupKey,
+        groupSize: groups.get(groupKey)?.length || 1,
+        expanded: state.scanExpanded.has(groupKey),
+        exactCount: exactCounts.get(groupKey) || 0,
+      };
+      return `<tr class="${state.scanSelected === result.href ? "selected" : ""}">
         <td>${escapeHtml(result.txIdHex)} → ${escapeHtml(result.rxIdHex)}</td>
         <td>${result.ext ? "29-bit" : "11-bit"}</td>
         <td>${result.virtual ? '<span class="ddt-pill virtual">Virtual</span> ' : ""}${escapeHtml(result.ecuname)}</td>
         <td>${escapeHtml(result.group || "")}</td>
-        <td>${scanFitCell(result)}</td>
+        <td>${scanFitCell(result, context)}</td>
         <td>${result.href ? `<button class="icon-btn" data-scan-select="${escapeHtml(result.href)}">Select</button>` : "—"}</td>
-      </tr>`
-    )
+      </tr>`;
+    })
     .join("");
   el.scanBody.querySelectorAll("[data-scan-select]").forEach((button) => {
     button.addEventListener("click", () => selectScannedEcu(button.dataset.scanSelect));
+  });
+  el.scanBody.querySelectorAll("[data-scan-toggle]").forEach((button) => {
+    button.addEventListener("click", (event) => {
+      event.stopPropagation();
+      toggleScanGroup(button.dataset.scanToggle);
+    });
   });
 }
 
@@ -422,6 +494,7 @@ async function startScan() {
   state.scanResults = [];
   state.scanTargets = [];
   state.scanSelected = null;
+  state.scanExpanded.clear();
   stopPollTimer();
   setScanBadge("Preparing...", "info");
   if (el.scanBody) el.scanBody.innerHTML = `<tr><td colspan="6" style="color:var(--text-muted);">Scanning...</td></tr>`;
@@ -505,18 +578,16 @@ async function startScan() {
         const approximate = matches
           .filter((entry) => entry.matchKind === "approximate")
           .sort((a, b) => (a.matchScore ?? a.delta ?? Number.MAX_SAFE_INTEGER) - (b.matchScore ?? b.delta ?? Number.MAX_SAFE_INTEGER));
-        const selected = exact.length ? exact : approximate.slice(0, 1);
-        const selectedHrefs = new Set(selected.map((entry) => entry.href));
-        const byHref = new Map(target.ecus.map((ecu) => [ecu.href, ecu]));
+        const groupKey = `${target.txIdHex}:${target.rxIdHex}:${target.ext ? 1 : 0}`;
+        const matchesByHref = new Map(matches.map((entry) => [entry.href, entry]));
 
         const pushScanResult = (ecu, extra = {}) => {
-          const hrefKey = ecu.href || `__unknown__:${target.txIdHex}:${target.rxIdHex}`;
-          if (state.scanResults.some((entry) => (
-            entry.href ? entry.href === hrefKey : entry.href === null && entry.hrefKey === hrefKey
-          ) && entry.txIdHex === target.txIdHex)) return;
+          const hrefKey = ecu.href || `__unknown__:${groupKey}`;
+          if (state.scanResults.some((entry) => entry.groupKey === groupKey && entry.hrefKey === hrefKey)) return;
           state.scanResults.push({
             ...ecu,
             hrefKey,
+            groupKey,
             txIdHex: target.txIdHex,
             rxIdHex: target.rxIdHex,
             ext: target.ext,
@@ -528,30 +599,26 @@ async function startScan() {
           });
         };
 
-        if (selected.length) {
-          for (const match of selected) {
-            const ecu = byHref.get(match.href);
-            if (!ecu) continue;
-            pushScanResult(ecu, {
-              matchKind: match.matchKind,
-              definitionVersion: match.definitionVersion,
-              matchDelta: match.delta,
-              matchScore: match.matchScore,
-              exactGroupSize: exact.length,
-            });
+        if (identity) {
+          if (!exact.length && !approximate.length) {
+            pushScanResult(
+              { href: null, ecuname: "No matching DDT4all definition", group: identity.source || "" },
+              { matchKind: "none" }
+            );
           }
-          // Keep the other same-address definitions available behind the
-          // "Show non-matching ECUs" checkbox.
+          // Store every definition at this address so the Fit pill can expand
+          // the full version list, not just the closest result.
           for (const ecu of target.ecus) {
-            if (selectedHrefs.has(ecu.href)) continue;
-            pushScanResult(ecu, { matchKind: "none" });
+            const match = matchesByHref.get(ecu.href);
+            pushScanResult(ecu, match
+              ? {
+                  matchKind: match.matchKind,
+                  definitionVersion: match.definitionVersion,
+                  matchDelta: match.delta,
+                  matchScore: match.matchScore,
+                }
+              : { matchKind: "none" });
           }
-        } else if (identity) {
-          pushScanResult(
-            { href: null, ecuname: "No matching DDT4all definition", group: identity.source || "" },
-            { matchKind: "none" }
-          );
-          for (const ecu of target.ecus) pushScanResult(ecu, { matchKind: "none" });
         } else {
           // The ECU answered but does not provide DDT4all's identification
           // DIDs (or the user disabled version identification).
@@ -581,7 +648,7 @@ async function startScan() {
       if (el.scanProgressText) {
         const visible = visibleScanResults();
         const hidden = state.scanResults.length - visible.length;
-        el.scanProgressText.textContent = `Scanning ${completed}/${total} address pairs · ${visible.length} ECU definition candidate(s)${hidden ? ` · ${hidden} other version(s) hidden` : ""}...`;
+        el.scanProgressText.textContent = `Scanning ${completed}/${total} address pairs · ${visible.length} row(s) shown · ${state.scanResults.length} version(s)${hidden ? ` · ${hidden} collapsed` : ""}...`;
       }
       setScanBadge(`Scanning ${completed}/${total}`, "info");
     }
@@ -598,14 +665,13 @@ async function startScan() {
       }
     } else {
       const visible = visibleScanResults();
-      const uniqueEcus = new Set(visible.filter((entry) => entry.href).map((entry) => entry.href)).size;
-      const uniqueAddresses = new Set(state.scanResults.map((entry) => `${entry.txIdHex}:${entry.rxIdHex}`)).size;
+      const uniqueAddresses = scanGroups().size;
       const hidden = state.scanResults.length - visible.length;
       setScanBadge(`Found ${uniqueAddresses} ECU${uniqueAddresses === 1 ? "" : "s"}`, uniqueAddresses ? "ok" : "warn");
       if (el.scanProgressText) {
-        el.scanProgressText.textContent = `Scan complete in ${elapsed}s · ${uniqueAddresses} responding address pair(s) · ${uniqueEcus} exact/approximate ECU definition candidate(s)${hidden ? ` · ${hidden} other version(s) hidden` : ""}${probeErrors ? ` · ${probeErrors} probe error(s)` : ""}.`;
+        el.scanProgressText.textContent = `Scan complete in ${elapsed}s · ${uniqueAddresses} responding address pair(s) · ${visible.length} closest match(es) shown · ${state.scanResults.length} version(s)${hidden ? ` · ${hidden} collapsed` : ""}${probeErrors ? ` · ${probeErrors} probe error(s)` : ""}.`;
       }
-      log(uniqueEcus ? "ok" : "warn", `ECU scan complete: ${uniqueAddresses} responding address pair(s), ${uniqueEcus} ECU definition candidate(s) shown in ${elapsed}s.`);
+      log(uniqueAddresses ? "ok" : "warn", `ECU scan complete: ${uniqueAddresses} responding address pair(s), ${state.scanResults.length} version(s); click Exact/~Approx under Fit to show all versions in ${elapsed}s.`);
       if (probeErrors) log("warn", `${probeErrors} scan probe(s) failed (first: ${firstProbeError}).`);
     }
   } catch (err) {
@@ -635,12 +701,10 @@ function loadPrefs() {
   if (state.saved.refreshMs) state.refreshMs = Number(state.saved.refreshMs) || 250;
   if (state.saved.zoom) state.zoomMode = state.saved.zoom;
   if (state.saved.scanTimeout) state.scanTimeout = Number(state.saved.scanTimeout) || 150;
-  if (typeof state.saved.scanShowAll === "boolean") state.scanShowAll = state.saved.scanShowAll;
   if (typeof state.saved.scanIdentify === "boolean") state.scanIdentify = state.saved.scanIdentify;
   if (["connection", "layout", "explorer"].includes(state.saved.ddtView)) state.ddtView = state.saved.ddtView;
   if (el.protocol) el.protocol.value = state.protocol;
   if (el.scanTimeout) el.scanTimeout.value = String(state.scanTimeout);
-  if (el.scanShowAll) el.scanShowAll.checked = state.scanShowAll;
   if (el.scanIdentify) el.scanIdentify.checked = state.scanIdentify;
   if (el.logLayoutValues) el.logLayoutValues.checked = state.logLayoutValues;
   if (el.autoRefresh) el.autoRefresh.checked = state.autoRefresh;
@@ -1881,12 +1945,6 @@ function bindEvents() {
   el.scanTimeout?.addEventListener("change", () => {
     state.scanTimeout = Number(el.scanTimeout.value) || 150;
     savePrefs({ scanTimeout: state.scanTimeout });
-  });
-  el.scanShowAll?.addEventListener("change", () => {
-    state.scanShowAll = Boolean(el.scanShowAll.checked);
-    savePrefs({ scanShowAll: state.scanShowAll });
-    renderScanResults();
-    updateScanSummary();
   });
   el.scanIdentify?.addEventListener("change", () => {
     state.scanIdentify = Boolean(el.scanIdentify.checked);
