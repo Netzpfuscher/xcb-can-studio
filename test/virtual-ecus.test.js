@@ -147,3 +147,14 @@ test("the standard OBD-II virtual ECM answers VIN, DTC and PID requests", async 
   const speed = await harness.obd.uds.obdReadPid(0x7e0, 0x7e8, 0x01, 0x0d);
   assert.equal(speed.value, 64);
 });
+
+test("virtual traffic generator targets 2000 fps and covers known XCB signals", () => {
+  const adapter = new VirtualAdapter();
+  assert.equal(adapter.frameRate, 2000);
+  const frames = adapter._buildSampleFrames(1.0);
+  assert.ok(frames.length >= 39);
+  const ids = new Set(frames.map((frame) => frame.canId));
+  for (const id of [0x28a, 0x289, 0x075, 0x0ab, 0x429, 0x61a, 0x470, 0x472, 0x5c2, 0x6c9, 0x5f7, 0x700]) {
+    assert.ok(ids.has(id), `missing virtual frame 0x${id.toString(16)}`);
+  }
+});

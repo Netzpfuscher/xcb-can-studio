@@ -159,6 +159,8 @@ The Virtual transport attaches:
 
 Virtual ECU scan results are marked **Virtual**. Use **Show non-matching ECUs** to see every DDT4all definition stored at the same address.
 
+The virtual CAN traffic generator runs at a **2000 frame/s** target and emits 39 IDs, including vehicle/wheel speed, torque, brake/accelerator/steering, SoC, pack voltage, HV current, 96 cell voltages, DCDC values, motor speed, gear direction, HVAC, 12 V voltage, and a CAN-FD example frame.
+
 ---
 
 ## DDT4all Diagnostics
@@ -276,7 +278,7 @@ xcb-can-studio/
 npm test
 ```
 
-Current suite: **60 tests passing**, covering the bit-timing calculator, ZIP reader, DDT4all codec/catalog/service/API, identification matching, BLF read/write and recorder support, SLCAN feedback handling, and the virtual ECUs.
+Current suite: **61 tests passing**, covering the bit-timing calculator, ZIP reader, DDT4all codec/catalog/service/API, identification matching, BLF read/write and recorder support, SLCAN feedback handling, and the virtual ECUs.
 
 ---
 
