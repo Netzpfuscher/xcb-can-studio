@@ -123,7 +123,7 @@ workspace/megane-etech-xcb.dbc
 - **Battery Cell Map** — 96 HV cell voltages from `0x5A1`–`0x5F7` plus `0x5E0`.
 - **CAN Log Replay** — transmit a saved log through a connected physical adapter, with speed and loop control.
 - **DDT4all Diagnostics** — see below.
-- **Keyboard Shortcuts** — bind keys to record, play/pause, and up to ten marker messages.
+- **Keyboard Shortcuts** — bind keys to record, play/pause, and up to ten marker messages. Enabling shortcut mode displays a live cheat-sheet overlay with the current bindings and marker messages.
 
 ---
 

@@ -298,6 +298,8 @@ const el = {
   btnSaveShortcuts: document.getElementById("btnSaveShortcuts"),
   btnResetShortcuts: document.getElementById("btnResetShortcuts"),
   shortcutsTableBody: document.getElementById("shortcutsTableBody"),
+  shortcutCheatSheet: document.getElementById("shortcutCheatSheet"),
+  shortcutCheatBody: document.getElementById("shortcutCheatBody"),
 };
 
 const chart = new TimeSeriesChart(el.mainChart, el.chartTooltip, {
@@ -2872,6 +2874,7 @@ function bindEvents() {
     if (state.shortcutMode && document.activeElement && isEditableElement(document.activeElement)) {
       document.activeElement.blur();
     }
+    renderShortcutCheatSheet();
   });
 
   el.btnSaveShortcuts.addEventListener("click", async () => {
@@ -2924,6 +2927,25 @@ function bindEvents() {
   });
 
   window.addEventListener("resize", () => chart.draw());
+}
+
+function renderShortcutCheatSheet() {
+  if (!el.shortcutCheatSheet || !el.shortcutCheatBody) return;
+  el.shortcutCheatSheet.hidden = !state.shortcutMode;
+  if (!state.shortcutMode) return;
+  el.shortcutCheatBody.innerHTML = state.shortcuts
+    .map((sc) => {
+      const key = sc.key ? String(sc.key) : "—";
+      const message = sc.message ? String(sc.message) : "";
+      return `<div class="shortcut-cheat-row">
+        <kbd>${escapeHtml(key)}</kbd>
+        <div class="shortcut-cheat-text">
+          <strong>${escapeHtml(sc.action)}</strong>
+          ${message ? `<span>${escapeHtml(message)}</span>` : ""}
+        </div>
+      </div>`;
+    })
+    .join("");
 }
 
 async function fetchShortcuts() {
@@ -2990,8 +3012,10 @@ function renderShortcutsEditor() {
     inp.addEventListener("input", () => {
       const sc = state.shortcuts.find((x) => x.id === inp.dataset.scMsg);
       if (sc) sc.message = inp.value;
+      renderShortcutCheatSheet();
     });
   });
+  renderShortcutCheatSheet();
 }
 
 function normalizeKeyCombo(e) {
