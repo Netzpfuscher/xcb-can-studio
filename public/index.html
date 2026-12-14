@@ -21,7 +21,7 @@
         <button id="btnTopConnect" class="btn btn-sm" title="Connect to the last used adapter and start the live CAN stream">Connect</button>
         <div class="control-group" title="Record live CAN/CAN-FD frames to a dump file in the workspace while viewing charts">
           <span class="control-label">Record</span>
-          <button id="btnMainRecStart" class="btn btn-red btn-sm" title="Start recording live frames to a new .candump or .asc file">Rec</button>
+          <button id="btnMainRecStart" class="btn btn-red btn-sm" title="Start recording live frames to a new BLF, candump or ASC file">Rec</button>
           <button id="btnMainRecPause" class="btn btn-sm" disabled title="Temporarily pause or resume writing frames to the active dump file">Pause</button>
           <button id="btnMainRecStop" class="btn btn-sm" disabled title="Finish recording, close the dump file, and add it to the Files tab">Stop</button>
           <span id="mainRecCounter" style="font-family:var(--mono);font-size:11px;color:var(--text-dim);min-width:60px;" title="Recorded frame count">Idle</span>
@@ -175,20 +175,23 @@
             <div class="card">
               <div class="card-header">
                 <div class="card-title">CAN Log / Trace File</div>
-                <button id="btnRefreshWorkspace" class="btn btn-sm">Refresh Workspace</button>
+                <div style="display:flex;gap:6px;align-items:center;">
+                  <button id="btnExportCandump" class="btn btn-sm" title="Export the currently loaded trace (including markers) as a text candump file">Export candump</button>
+                  <button id="btnRefreshWorkspace" class="btn btn-sm">Refresh Workspace</button>
+                </div>
               </div>
 
               <div class="form-grid-2" style="margin-bottom:10px;">
                 <div class="field">
-                  <label>Workspace Log File (.asc, .candump, .log)</label>
+                  <label>Workspace Log File (.blf, .asc, .candump, .log)</label>
                   <select id="wsTraceSelect"></select>
                 </div>
                 <div class="field" style="justify-content:flex-end;">
                   <div style="display:flex;gap:6px;">
                     <button id="btnLoadLog" class="btn btn-primary btn-sm">Load Selected Log</button>
-                    <label class="btn btn-sm" title="Upload local .asc or candump log">
+                    <label class="btn btn-sm" title="Upload local BLF, ASC or candump log">
                       Upload Log...
-                      <input type="file" id="uploadTrace" accept=".asc,.log,.trc,.candump,.txt" hidden />
+                      <input type="file" id="uploadTrace" accept=".blf,.asc,.log,.trc,.candump,.txt" hidden />
                     </label>
                   </div>
                 </div>
@@ -379,13 +382,14 @@
                   <div class="field">
                     <label>Dump Format</label>
                     <select id="recFormat">
-                      <option value="candump" selected>candump (.candump, Classic+FD)</option>
+                      <option value="blf" selected>Vector BLF (.blf, binary, Classic+FD)</option>
+                      <option value="candump">candump (.candump, Classic+FD)</option>
                       <option value="asc">Vector ASCII (.asc, Classic+FD)</option>
                     </select>
                   </div>
                   <div class="field" style="grid-column:span 2;">
                     <label>File Name (saved in workspace folder)</label>
-                    <input type="text" id="recFileName" placeholder="auto e.g. live_2026-12-08.candump" />
+                    <input type="text" id="recFileName" placeholder="auto e.g. live_2026-12-08.blf" />
                   </div>
                 </div>
                 <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">

@@ -16,7 +16,7 @@ No `npm install` is required: the server uses only Node.js built-in modules, and
 - **Chart & Gauges** with playback, timebase control, multi-signal charts, radial gauges, and saved layouts.
 - **DBC Editor & Discovery** with E2E CRC/alive-counter detection, a 64-byte bit matrix, signal testing, DBC editing, and export.
 - **96-cell HV battery map** synchronized with playback or live traffic, with a pack-current selector (default `HV_Current_Cand`) and an average cell-resistance calculator using only high-current intervals.
-- **Live recording and replay**: `.candump`/`.asc` recording, user markers, and replay onto a physical adapter.
+- **Live recording and replay**: binary **Vector BLF** (`.blf`) recording by default, plus `.candump`/`.asc`, user markers embedded in the recording, and replay onto a physical adapter.
 - **DDT4all diagnostics**: browse the supplied `ecu_def/ecu.zip`, scan for ECUs with exact/approximate **version matching** against DDT4all `autoidents`, render original layouts, read/write parameters, use a raw request explorer, and optionally write every displayed layout value to the active candump/ASC recording as a **machine-readable JSON marker** after each refresh. Layout marker logging defaults off on every page load; chart labels are shortened while the recording keeps the full JSON. Starting a DDT4all session automatically switches the Chart & Gauges view to the live CAN stream.
 - **Virtual ECUs** for testing without hardware: BCM, ESC/ABS, BMS, front camera, audio amplifier, HVAC, and a standard OBD-II ECM.
 - **Versioned XCB DBC and analysis**: [`megane-etech-xcb.dbc`](workspace/megane-etech-xcb.dbc) and [`DOCUMENTATION.md`](DOCUMENTATION.md).
@@ -192,9 +192,12 @@ See [`DDT4ALL.md`](DDT4ALL.md) for the full interface and API documentation.
 
 ## Recording, Markers, and Replay
 
-- Record live frames to `.candump` or `.asc`.
+- Record live frames to **BLF** by default, or `.candump` / `.asc`.
+- BLF is binary for fast load/save and supports compressed containers.
 - CAN-FD frames retain their FD/BRS/DLC metadata.
-- Inject markers while recording; they are written into the capture as comments.
+- Markers are embedded in BLF (global markers) and text recordings.
+- The **Files & Metadata** tab can export the currently loaded trace and markers back to a text `.candump` file.
+- Upload and workspace log loading accept `.blf`, `.asc`, `.candump`, and `.log`.
 - Replay a saved log through a connected physical adapter from **Tools → CAN Log Replay**.
 - Recordings, markers, and saved DBC files are written to the workspace directory.
 
@@ -273,7 +276,7 @@ xcb-can-studio/
 npm test
 ```
 
-Current suite: **58 tests passing**, covering the bit-timing calculator, ZIP reader, DDT4all codec/catalog/service/API, identification matching, SLCAN feedback handling, and the virtual ECUs.
+Current suite: **60 tests passing**, covering the bit-timing calculator, ZIP reader, DDT4all codec/catalog/service/API, identification matching, BLF read/write and recorder support, SLCAN feedback handling, and the virtual ECUs.
 
 ---
 

@@ -43,7 +43,7 @@ const MIME_TYPES = {
   ".svg": "image/svg+xml",
 };
 
-const ALLOWED_EXTS = new Set([".asc", ".log", ".trc", ".candump", ".dbc"]);
+const ALLOWED_EXTS = new Set([".asc", ".log", ".trc", ".candump", ".blf", ".dbc"]);
 
 // Global active adapter, recorder, replayer, OBD interface & SSE clients
 let activeAdapter = null;
@@ -274,7 +274,9 @@ function createServer() {
         if (!fs.existsSync(fullPath)) {
           return sendJson(res, 404, { error: "File not found" });
         }
-        res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
+        res.writeHead(200, {
+          "Content-Type": ext === ".blf" ? "application/octet-stream" : "text/plain; charset=utf-8",
+        });
         fs.createReadStream(fullPath).pipe(res);
         return;
       }
@@ -481,7 +483,7 @@ function createServer() {
       // --- Live Recorder ---
       if (req.method === "POST" && pathname === "/api/record/start") {
         const body = await readJsonBody(req);
-        const st = recorder.start({ format: body.format || "candump", fileName: body.fileName || "" });
+        const st = recorder.start({ format: body.format || "blf", fileName: body.fileName || "" });
         broadcastSse("snapshot", getAdapterSnapshot());
         return sendJson(res, 200, { ok: true, recorder: st });
       }

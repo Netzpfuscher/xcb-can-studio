@@ -9,6 +9,7 @@ import {
   serializeFullDBC,
 } from "./canEngine.js";
 import { TimeSeriesChart, drawSparkline, createGaugeSvg } from "./charts.js";
+import { parseBlf } from "./blf.js";
 
 const PALETTE = [
   "#38bdf8",
@@ -170,6 +171,7 @@ const el = {
   btnLoadDbc: document.getElementById("btnLoadDbc"),
   btnRefreshWorkspace: document.getElementById("btnRefreshWorkspace"),
   btnExportDbcFilesTab: document.getElementById("btnExportDbcFilesTab"),
+  btnExportCandump: document.getElementById("btnExportCandump"),
   logMetaGrid: document.getElementById("logMetaGrid"),
   dbcMetaGrid: document.getElementById("dbcMetaGrid"),
   dbcPreviewBody: document.getElementById("dbcPreviewBody"),
@@ -385,9 +387,21 @@ async function loadWorkspaceList(autoLoad = false) {
 
 async function loadLogFromWorkspace(traceName) {
   if (!traceName) return;
-  const text = await fetch(`/api/workspace-file?name=${encodeURIComponent(traceName)}`).then((r) => r.text());
-  const fileInfo = state.workspaceList.traces.find((t) => t.name === traceName) || { name: traceName, size: text.length, mtime: "" };
-  applyTraceText(text, traceName, fileInfo);
+  const isBlf = /\.blf$/i.test(traceName);
+  const response = await fetch(`/api/workspace-file?name=${encodeURIComponent(traceName)}`);
+  let trace;
+  let size;
+  if (isBlf) {
+    const buffer = await response.arrayBuffer();
+    size = buffer.byteLength;
+    trace = await parseBlf(buffer);
+  } else {
+    const text = await response.text();
+    size = text.length;
+    trace = parseTrace(text);
+  }
+  const fileInfo = state.workspaceList.traces.find((t) => t.name === traceName) || { name: traceName, size, mtime: "" };
+  applyTraceObject(trace, traceName, fileInfo);
 }
 
 async function loadDbcFromWorkspace(dbcName) {
@@ -413,14 +427,18 @@ function applyDbcText(text, name, fileInfo = null) {
 }
 
 function applyTraceText(text, name, fileInfo = null) {
+  applyTraceObject(parseTrace(text), name, fileInfo || { name, size: text.length, mtime: "" });
+}
+
+function applyTraceObject(trace, name, fileInfo = null) {
   state.liveHwMode = false;
   state.liveMarkers = [];
   el.liveBadgePill.style.display = "none";
 
-  state.trace = parseTrace(text);
+  state.trace = trace;
   resetCellResistanceResult();
   state.traceName = name;
-  state.traceFileMeta = fileInfo || { name, size: text.length, mtime: "" };
+  state.traceFileMeta = fileInfo || { name, size: 0, mtime: "" };
   state.profiles.clear();
   for (const [cid, flist] of state.trace.byId.entries()) {
     state.profiles.set(cid, analyzeIdProfile(flist, state.trace.duration));
@@ -500,7 +518,7 @@ function renderFileMetadata() {
 
     let wallStart = m.headerDate || "-";
     let wallEnd = "-";
-    if (m.format?.startsWith("candump") && m.rawTStart && m.rawTStart > 1e9) {
+    if ((m.format?.startsWith("candump") || m.format?.startsWith("BLF")) && m.rawTStart && m.rawTStart > 1e9) {
       wallStart = new Date(m.rawTStart * 1000).toISOString();
       wallEnd = new Date(m.rawTEnd * 1000).toISOString();
     }
@@ -2528,6 +2546,51 @@ async function handleInjectMarker() {
   }
 }
 
+function exportTraceAsCandump() {
+  if (!state.trace) {
+    window.alert("No CAN log is loaded.");
+    return;
+  }
+  const frames = state.trace.frames || [];
+  const markers = state.liveHwMode ? state.liveMarkers : state.trace.meta?.markers || [];
+  const events = [];
+  for (const fr of frames) events.push({ t: fr.t, kind: "frame", fr });
+  let markerIndex = 0;
+  for (const mk of markers) events.push({ t: Number(mk.t) || 0, kind: "marker", index: ++markerIndex, label: mk.label || "Marker" });
+  events.sort((a, b) => a.t - b.t || (a.kind === "marker" ? -1 : 1));
+
+  const lines = [];
+  for (const event of events) {
+    if (event.kind === "marker") {
+      lines.push(`# (${event.t.toFixed(6)}) MARKER #${event.index}: ${String(event.label).replace(/[\r\n]+/g, " ")}`);
+      continue;
+    }
+    const fr = event.fr;
+    const ext = Boolean(fr.ext) || fr.canId > 0x7ff;
+    const id = ext ? fr.canId.toString(16).toUpperCase().padStart(8, "0") : fr.canId.toString(16).toUpperCase().padStart(3, "0");
+    const data = fr.data ? Array.from(fr.data, (b) => b.toString(16).padStart(2, "0")).join("").toUpperCase() : "";
+    if (fr.fdf) {
+      const flags = (fr.brs ? 1 : 0) | (fr.esi ? 2 : 0) | 4;
+      lines.push(`(${event.t.toFixed(6)}) xcb0 ${id}##${flags.toString(16).toUpperCase()}${data}`);
+    } else if (fr.rtr) {
+      lines.push(`(${event.t.toFixed(6)}) xcb0 ${id}#R${fr.dlc ?? Math.floor(data.length / 2)}`);
+    } else {
+      lines.push(`(${event.t.toFixed(6)}) xcb0 ${id}#${data}`);
+    }
+  }
+  lines.push("");
+  const base = state.liveHwMode
+    ? "live"
+    : String(state.traceName || "trace").replace(/\.(candump|asc|blf|log|trc)$/i, "");
+  const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${base}.candump`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 function exportDbcFile() {
   const fullDbc = serializeFullDBC(state.dbc, state.dbcMeta);
   const blob = new Blob([fullDbc], { type: "text/plain;charset=utf-8" });
@@ -2572,7 +2635,12 @@ function bindEvents() {
   el.uploadTrace.addEventListener("change", async (e) => {
     const f = e.target.files[0];
     if (!f) return;
-    applyTraceText(await f.text(), f.name, { name: f.name, size: f.size, mtime: new Date(f.lastModified).toISOString() });
+    const info = { name: f.name, size: f.size, mtime: new Date(f.lastModified).toISOString() };
+    if (/\.blf$/i.test(f.name)) {
+      applyTraceObject(await parseBlf(await f.arrayBuffer()), f.name, info);
+    } else {
+      applyTraceText(await f.text(), f.name, info);
+    }
   });
 
   el.uploadDbc.addEventListener("change", async (e) => {
@@ -2583,6 +2651,7 @@ function bindEvents() {
 
   el.btnExportDbc.addEventListener("click", exportDbcFile);
   el.btnExportDbcFilesTab.addEventListener("click", exportDbcFile);
+  el.btnExportCandump.addEventListener("click", exportTraceAsCandump);
 
   // Global Record & Marker Controls
   el.btnMainRecStart.addEventListener("click", handleRecStart);
