@@ -1,4 +1,4 @@
-VERSION "XCB_1.6"
+VERSION "XCB_1.8"
 
 NS_ :
 	NS_DESC_
@@ -54,7 +54,7 @@ BO_ 171 XCB_0AB_VDC_A6: 8 VDC
  SG_ CRC_0AB : 7|8@0+ (1,0) [0|255] "" MMI
  SG_ AliveCounter_0AB : 15|4@0+ (1,0) [0|15] "" MMI
  SG_ YawSignal_Raw : 23|12@0+ (1,0) [0|4095] "" MMI
- SG_ BrakingPressure : 31|8@0+ (1,0) [0|255] "" MMI
+ SG_ BrakePedalLevel_Cand : 31|8@0+ (1,0) [0|255] "" MMI
  SG_ SteeringAngleCorr_Raw : 46|15@0+ (1,0) [0|32767] "" MMI
 
 BO_ 180 XCB_0B4_VDC_A5: 8 VDC
@@ -64,6 +64,9 @@ BO_ 180 XCB_0B4_VDC_A5: 8 VDC
  SG_ LongAccel_Ch2_Raw : 27|12@0+ (1,0) [0|4095] "" MMI
  SG_ LatAccel_Ch1_Raw : 47|12@0+ (1,0) [0|4095] "" MMI
  SG_ LatAccel_Ch2_Raw : 51|12@0+ (1,0) [0|4095] "" MMI
+
+BO_ 546 XCB_222_ChargerRamp_Cand: 4 Vector__XXX
+ SG_ ChargeSetpointRamp_Cand : 7|8@0+ (1,0) [0|255] "" MMI
 
 BO_ 514 XCB_202_VDC_A4: 8 VDC
  SG_ SeqCounter_202 : 51|4@0+ (1,0) [0|15] "" MMI
@@ -101,6 +104,12 @@ BO_ 1065 XCB_429_HEVC_A105: 8 HEVC
  SG_ ChargingStatusDisplay : 20|3@0+ (1,0) [0|7] "" MMI
  SG_ TotalDrivePowerPct : 55|8@0+ (1,-100) [-100|100] "%" MMI
 
+BO_ 1066 XCB_42A_Cand: 8 Vector__XXX
+ SG_ ChargeStateBit_Cand : 49|1@0+ (1,0) [0|1] "" MMI
+
+BO_ 1070 XCB_42E_Cand: 7 Vector__XXX
+ SG_ DoorStateRaw_Cand : 7|8@0+ (1,0) [0|255] "" MMI
+
 BO_ 1076 XCB_434_SecOC_Cand: 8 Vector__XXX
  SG_ CRC_434 : 7|8@0+ (1,0) [0|255] "" MMI
  SG_ AliveCounter_434 : 15|4@0+ (1,0) [0|15] "" MMI
@@ -113,6 +122,12 @@ BO_ 1086 XCB_43E_HVAC_A2: 8 HVAC
  SG_ HVAC_PTCpower_W : 21|6@0+ (250,0) [0|15750] "W" MMI
  SG_ HVAC_CompressorPower_W : 15|7@0+ (50,0) [0|6350] "W" MMI
 
+BO_ 1099 XCB_44B_Cand: 8 Vector__XXX
+ SG_ BrakePedalC_Cand : 24|1@0+ (1,0) [0|1] "" MMI
+
+BO_ 1102 XCB_44E_Cand: 5 Vector__XXX
+ SG_ DoorAjarLatched_Cand : 14|1@0+ (1,0) [0|1] "" MMI
+
 BO_ 1105 XCB_451_METER_A104: 8 METER
  SG_ AliveCounter_451 : 3|4@0+ (1,0) [0|15] "" MMI
  SG_ CRC_451 : 15|8@0+ (1,0) [0|255] "" MMI
@@ -124,7 +139,7 @@ BO_ 1107 XCB_453_USM_A101: 8 USM
  SG_ CRC_453 : 7|8@0+ (1,0) [0|255] "" MMI
  SG_ AliveCounter_453 : 15|4@0+ (1,0) [0|15] "" MMI
  SG_ BatteryVoltage_12V : 31|8@0+ (0.1,0) [0|25.5] "V" MMI
- SG_ VoltageStatusByte6 : 55|8@0+ (1,0) [0|255] "" MMI
+ SG_ TwelveVChargeCurrent_Cand : 55|8@0+ (0.1,0) [0|25.5] "A" MMI
 
 BO_ 1109 XCB_455_E2E_10Hz: 8 Vector__XXX
  SG_ CRC_455 : 7|8@0+ (1,0) [0|255] "" MMI
@@ -148,15 +163,20 @@ BO_ 1140 XCB_474_E2E_10Hz: 8 Vector__XXX
 BO_ 1143 XCB_477_BCM_A110: 8 BCM
  SG_ CRC_477 : 7|8@0+ (1,0) [0|255] "" MMI
  SG_ AliveCounter_477 : 15|4@0+ (1,0) [0|15] "" MMI
+ SG_ BrakeLampState_Cand : 28|1@0+ (1,0) [0|1] "" MMI
+ SG_ DoorAjarPulse_Cand : 55|1@0+ (1,0) [0|1] "" MMI
+
+BO_ 1144 XCB_478_BCM_Cand: 8 Vector__XXX
+ SG_ BrakePedalB_Cand : 57|1@0+ (1,0) [0|1] "" MMI
 
 BO_ 1146 XCB_47A_BCM_A113: 8 BCM
  SG_ CRC_47A : 7|8@0+ (1,0) [0|255] "" MMI
  SG_ AliveCounter_47A : 15|4@0+ (1,0) [0|15] "" MMI
  SG_ VehicleStates : 19|4@0+ (1,0) [0|15] "" MMI
- SG_ GearDirection_Cand : 31|8@0+ (1,0) [0|255] "" MMI
+ SG_ BrakePedalState_Cand : 31|8@0+ (1,0) [0|255] "" MMI
 
 BO_ 1199 XCB_4AF_LBC_R09: 8 LBC
- SG_ HVB_MaxCapacity_Raw : 33|9@0+ (1,0) [0|511] "" MMI
+ SG_ HVB_RemainingEnergy_0p1kWh_Cand : 33|9@0+ (0.1,0) [0|51.1] "kWh" MMI
 
 BO_ 1339 XCB_53B_TIME_R1: 6 Vector__XXX
  SG_ Time_Hour : 7|5@0+ (1,0) [0|31] "h" MMI
@@ -341,6 +361,7 @@ BO_ 1524 XCB_5F4_LBC_Cells_06_10: 8 LBC
  SG_ Cell_10_V : 55|12@0+ (0.001,2) [2|6.095] "V" MMI
 
 BO_ 1526 XCB_5F6_HV_SoC_Mirror: 7 HEVC
+ SG_ HV_SoC_IntMirror : 7|8@0+ (1,0) [0|100] "%" MMI
  SG_ HV_SoC_Mirror5F6 : 23|8@0+ (0.5,0) [0|100] "%" MMI
 
 BO_ 1527 XCB_5F7_LBC_Cells_01_05: 8 LBC
@@ -357,15 +378,21 @@ BO_ 1553 XCB_611_SeatHeating: 8 HVAC
 BO_ 1558 XCB_616_HV_SoC_Mirror: 5 HEVC
  SG_ HV_SoC_Mirror616 : 7|8@0+ (0.5,0) [0|100] "%" MMI
 
+BO_ 1562 XCB_61A_HVCurrent_Cand: 6 Vector__XXX
+ SG_ HV_Current_Cand : 15|8@0- (-1.33,-16) [-190|160] "A" MMI
+
 BO_ 1564 XCB_61C_AmbientTemp_Cand: 7 Vector__XXX
  SG_ ExteriorTemp_Cand : 15|8@0+ (1,-40) [-40|215] "degC" MMI
 
 BO_ 1570 XCB_622_HEVC_A6: 8 HEVC
  SG_ DCDC_InputPower_Raw : 46|7@0+ (1,0) [0|127] "" MMI
+ SG_ ChargeNegotiationBit : 63|1@0+ (1,0) [0|1] "" MMI
+ SG_ ChargeActiveBit2 : 41|1@0+ (1,0) [0|1] "" MMI
 
 BO_ 1573 XCB_625_HEVC_A23: 6 HEVC
  SG_ HV_MaxChargePower_kW : 35|12@0+ (0.1,0) [0|409.5] "kW" MMI
  SG_ BMS_OperatingType : 39|4@0+ (1,0) [0|15] "" MMI
+ SG_ ChargeStateByte_Cand : 31|8@0+ (1,0) [0|255] "" MMI
 
 BO_ 1620 XCB_654_HEVC_A37: 8 HEVC
  SG_ FreeDistZEV_ECOreset_Raw : 20|13@0+ (1,0) [0|8191] "" MMI
@@ -386,6 +413,7 @@ BO_ 1737 XCB_6C9_LBC_PackSummary: 8 LBC
  SG_ BattTemp_Max : 23|8@0+ (0.5,-40) [-40|87.5] "degC" MMI
  SG_ BattTemp_MaxIdx : 31|8@0+ (1,0) [0|255] "" MMI
  SG_ HV_PackVoltage : 39|16@0+ (0.1,0) [0|6553.5] "V" MMI
+ SG_ ChargingActiveBit : 54|1@0+ (1,0) [0|1] "" MMI
 
 BO_ 1755 XCB_6DB_HEVC_A111: 8 HEVC
  SG_ HV_BatterySOH : 23|8@0+ (0.5,0) [0|100] "%" MMI
@@ -393,30 +421,37 @@ BO_ 1755 XCB_6DB_HEVC_A111: 8 HEVC
 BO_ 1790 XCB_6FE_Charger_Cand: 7 Vector__XXX
  SG_ AC_MainsVoltage_Cand : 31|16@0+ (0.1379,0) [0|563.8] "V" MMI
 
-CM_ "Megane E-Tech (XCB) Multimedia CAN DBC derived from trace_20261207_164812.asc and easylink-all.dbc";
+CM_ "Megane E-Tech (XCB) Multimedia CAN DBC derived from trace_20261207_164812.asc, easylink-all.dbc and ddt.candump (DDT4all AC-charge session 2026-12-11, 562k frames + 116 diagnostic markers)";
 CM_ BO_ 116 "E2E CRC-8 SAE-J1850 (poly 0x1D, xor 0xFF) at byte 0 + 4-bit AliveCounter in byte 1[7:4]";
 CM_ BO_ 117 "E2E CRC-8 SAE-J1850 (poly 0x1D, xor 0xA0) at byte 0 + 4-bit AliveCounter in byte 1[7:4]. Bytes 2-3 contain a signed 12-bit estimated powertrain/wheel torque (byte 3 low nibble is a counter). In new.candump it follows acceleration/deceleration with r=0.96 (range -1930..1576 raw). Motor rating is 300 Nm; the published 160 km/h / 11,925 rpm / 2.12 m tyre circumference gives a 9.4-9.6:1 reduction. If raw is wheel torque, peak 1576 Nm / 9.5 = 166 Nm motor and regen -1930 / 9.5 = -203 Nm, both below 300 Nm. EstimatedMotorTorque_Cand uses 1/9.5 = 0.1053 Nm/bit for a direct motor-torque chart; the raw signal stays available for re-scaling if the exact ratio is confirmed.";
 CM_ BO_ 168 "STRG_A1 Steering angle sensor (present when active in older.candump; byte 0 checksum + byte 1[7:4] AliveCounter)";
-CM_ BO_ 171 "E2E CRC-8 SAE-J1850 (poly 0x1D, xor 0xC6) at byte 0 + 4-bit AliveCounter in byte 1[7:4]; BrakingPressure=25 in older.candump, 0 in trace_asc";
+CM_ BO_ 171 "E2E CRC-8 SAE-J1850 (poly 0x1D, xor 0xC6) at byte 0 + 4-bit AliveCounter in byte 1[7:4]. BrakePedalLevel_Cand (byte 3, renamed from BrakingPressure): ramps 0->76->0 / 0->72->0 on the brake-pedal presses of ddt.candump (t=180.3-182.6 and 184.2-185.3), sub-second aligned with the DDT4all Traction_BRK screen. DDT4all's own consolidated braking pressure reads ERR with the engine off, so this byte is a pedal travel/force proxy, not bar. Older values: 25 in older.candump, 0 in trace_asc.";
 CM_ BO_ 180 "E2E CRC-8 SAE-J1850 (poly 0x1D, xor 0x1D) at byte 0 + dual 12-bit accel channels";
 CM_ BO_ 514 "E2E CRC-8 SAE-J1850 (poly 0x1D, xor 0x02) at byte 7 + SeqCounter at byte 6[3:0]";
+CM_ BO_ 546 "CANDIDATE (ddt.candump, 42 Hz, DLC 4): ChargeSetpointRamp_Cand (byte 0) holds 0x48 idle, then soft-ramps +1 per 0.125 s to 0x84 exactly at AC-charge start (t=224.1-231.6) and holds. Moves in perfect lockstep (+29 offset at every sample) with 0x453 byte 6 - most plausibly a 12 V charge-current related value or a charger setpoint ramp; needs a 14V-screen marker during charging to settle. Bytes 1-2 = FF FF, byte 3 = 00.";
 CM_ BO_ 649 "E2E CRC-8 SAE-J1850 (poly 0x1D, xor 0x9D) at byte 0. Corrected wheel-speed layout: bytes 2-3 and 4-5 are rear wheel speeds, bytes 6-7 mirror VehicleSpeed_Raw (0x28A bytes 4-5). In new.candump both vehicle-speed fields peak at 46.8 km/h, matching the ~50 km/h drive. Wheel-speed raw values track vehicle speed but are ~1.87x larger; the 0.01 km/h/bit wheel scaling is still provisional.";
 CM_ BO_ 650 "E2E CRC-8 SAE-J1850 (poly 0x1D, xor 0x7C) at byte 7 + AliveCounter at byte 6[3:0]. VehicleSpeed_Raw (bytes 4-5, 39|16, 0.01 km/h/bit) peaks at 46.82 km/h at t=335.3 in new.candump, matching the ~50 km/h drive; it mirrors 0x289 bytes 6-7. Wheel-speed raw values are ~1.87x vehicle speed, so the 0.01 wheel scaling is provisional.";
 CM_ BO_ 791 "Manual-marker candidate: 0x317 byte 4 bit 4 (0x00 -> 0x10) followed Heated Window Back On/Off in manual_marker.candump.";
 CM_ BO_ 967 "IVI status frame, confirmed by Easylink_CAN_Waker2 C1A (rxIviId=0x3C7): refuse-to-sleep, display/audio availability, GPS reliability and satellite count. In new.candump it stays at B1 1C 00 00 00 48 26/28 00.";
-CM_ BO_ 1065 "Confirmed: HV_SoC=45.0% (0x5A * 0.5). BatteryNominalCap_Cand=60 (0x3C) needs verification. Byte 6 is a bidirectional power gauge centered at 100: 100 = 0 %, 200 = 100 % (full 160 kW), 0 = -100 %. In new.candump it reads 25..118 (-75..+18 %), with r=0.89 against v*a and r=0.81 against acceleration. A 70 km/h full-power observation puts the motor at ~5,228 rpm and 292 Nm, matching 160 kW / 300 Nm; a full-scale capture at 70 km/h would confirm raw 200.";
+CM_ BO_ 1065 "Confirmed: HV_SoC=45.0% (0x5A * 0.5) in the reference trace; in ddt.candump HV_SoC=59.0% vs DDT4all 58.98% (0.5 %/bit quantization). DEMOTED in ddt.candump: ChargingPlugConnected and ChargingStatusDisplay stayed 0 while the plug was mated and the car charged at 25.7 A - field positions are likely wrong. FLAG: BatteryNominalCap_Cand is constant 72 (0x48) in ddt.candump but DDT4all 'equivalent energy of 1 % SOC' = 0.5881 kWh implies 58.81 kWh total, so 72 is not that capacity; unit/meaning unresolved (was 60 = 0x3C in the reference trace). Byte 6 is a bidirectional power gauge centered at 100: 100 = 0 %, 200 = 100 % (full 160 kW), 0 = -100 %. In new.candump it reads 25..118 (-75..+18 %), with r=0.89 against v*a and r=0.81 against acceleration. A 70 km/h full-power observation puts the motor at ~5,228 rpm and 292 Nm, matching 160 kW / 300 Nm; a full-scale capture at 70 km/h would confirm raw 200.";
+CM_ BO_ 1066 "CANDIDATE (ddt.candump): ChargeStateBit_Cand (byte 6 bit 1, 0x78 -> 0x7A) sets at t=223.6, between S2 relay close (221) and Charge (225) of the DDT4all charge state machine. Slow state bits 0x429 byte 3 bit 0 and 0x44E byte 1 bit 6 share one unresolved state pattern around the HVAC/charge transitions.";
+CM_ BO_ 1070 "CANDIDATE (ddt.candump): byte 0 changes 0x97 -> 0x98 at t=296.6 when the driver door was opened (DDT4all VF_SAR screen) and latches to the end of the capture - latched lock/awareness state, exact bit unresolved.";
 CM_ BO_ 1076 "E2E CRC-8 SAE-J1850 (poly 0x1D, xor 0x28) at byte 0; bytes 2-3 change pseudo-randomly ~200ms (SecOC/token candidate)";
 CM_ BO_ 1081 "Odometer candidate shifted to bytes 1-4 (47097.87 km in ref trace) due to 6-byte DLC vs 8-byte Easylink DBC";
-CM_ BO_ 1086 "HVAC actuator status (compressor/PTC power), not a command. OVMS Zoe Ph2 V-CAN: byte 1[7:1] * 50 W = HVAC compressor power (500..3800 W in new.candump). The PTC field at 21|6 is scaled 250 W/bit after the Ariya OBD reference (DA 314F cabin PTC = x * 250 W); observed 250..6250 W.";
+CM_ BO_ 1086 "HVAC actuator status (compressor/PTC power), not a command. OVMS Zoe Ph2 V-CAN: byte 1[7:1] * 50 W = HVAC compressor power (500..3800 W in new.candump). The PTC field at 21|6 is scaled 250 W/bit after the Ariya OBD reference (DA 314F cabin PTC = x * 250 W); observed 250..6250 W. Open question from ddt.candump: the 6-bit PTC field ramps 5 -> 49 in steps of 4 twice (t=35-67 and t=218-250, the second exactly at charge negotiation), each ramp followed/preceded by a 2.2 V pack dip - a real multi-kW HV load - but at 250 W/bit the peak would be 12.25 kW while the cabin temp FALLS 27 -> 25 degC during the first ramp, and the compressor field stays 0. Needs a targeted AC-on/PTC-on recording.";
+CM_ BO_ 1099 "CANDIDATE (ddt.candump): BrakePedalC_Cand (byte 3 bit 0) is INVERTED vs the other brake frames: 1 -> 0 on each press with ~0.2 s lag (t=180.5/182.9/184.4/185.5) - CONFIRMED timing against the DDT4all brake screen.";
+CM_ BO_ 1102 "CANDIDATE (ddt.candump, DLC 5): DoorAjarLatched_Cand (byte 1 bit 6, 0xC1 -> 0x81) clears at t=293.7 when the driver door was opened and stays low - latched state, not a clean door-ajar signal (compare 0x477 byte 6 bit 7 which gives a clean 2.3 s pulse).";
 CM_ BO_ 1105 "E2E CRC-8 SAE-J1850 (poly 0x1D, xor 0x67) at byte 1 + AliveCounter in byte 0[3:0]. ParkingBrakeStatus corrected from 33|2 (always 1) to 39|2: 2 = parked/parking brake engaged, 1 = released while driving. The start/end P transitions match the user's drive: parked -> reverse -> drive -> parked.";
-CM_ BO_ 1107 "E2E CRC-8 SAE-J1850 (poly 0x1D, xor 0xD9) at byte 0; Confirmed/DBC-matched 12V battery voltage in byte 3";
+CM_ BO_ 1107 "E2E CRC-8 SAE-J1850 (poly 0x1D, xor 0xD9) at byte 0. BatteryVoltage_12V (byte 3, 0.1 V/bit) tracks the 12 V network: constant 12.5 V parked, ramps 12.5 -> 15.0 V at AC-charge start (t=224-232, absorption boost) in ddt.candump. Note: the DDT4all 14V screen shows EEM battery 13.42-13.46 V while the broadcast reads 12.5 V - the sense point/offset differs by ~0.9 V, so the 0.1 V scale stands but this is not the EEM terminal voltage. TwelveVChargeCurrent_Cand (byte 6, renamed from VoltageStatusByte6, 0.1 A/bit): ramps 4.3 -> 10.3 A in the same window in exact lockstep (+29 offset at every sample) with 0x222 byte 0 - CANDIDATE 12 V charge current, needs a 14V-screen marker during charging to settle.";
 CM_ BO_ 1109 "E2E CRC-8 SAE-J1850 (poly 0x1D, xor 0x06) at byte 0";
 CM_ BO_ 1136 "DDT4all cross-check from ddt.candump (VC1CP010 14V screen): byte 2 is exactly the DCDC producer current (10/10 samples: 18,18,18,18,18,18,19,14,18,16 A), not a thermal temperature. Byte 4 follows the DCDC output/load current; the DDT low-voltage current is byte4-2 (9/10, 18..13..30..16 A) and output current is ~0.05*(byte4-2) A (0.90/0.65/1.50/0.80 A). Byte 3 remains an unconfirmed thermal value.";
 CM_ BO_ 1137 "Manual-marker candidate: 0x471 byte 3 bit 7 (0x01 -> 0xA1) changed when Cruise Control On/Off was marked in manual_marker.candump.";
 CM_ BO_ 1138 "Candidate motor speed: 12-bit field at start bit 4 of 0x472. It tracks vehicle speed with r=0.9999 (raw 568..3976 over the drive), but its fitted slope is 81.6 raw/km/h versus 74.7 for a 9.5:1 reduction and 2.12 m circumference. If the field is rpm, the implied ratio is about 10.4-10.8 or there is a ~0.9 scale/offset; no field in the 297-ID capture matched 74.7 exactly. 70 km/h full power remains compatible with this candidate: ~5,700 rpm and 160 kW -> 268 Nm.";
 CM_ BO_ 1140 "E2E CRC-8 SAE-J1850 (poly 0x1D, xor 0x76) at byte 0";
-CM_ BO_ 1143 "E2E CRC-8 SAE-J1850 (poly 0x1D, xor 0x97) at byte 0";
-CM_ BO_ 1146 "E2E CRC-8 SAE-J1850 (poly 0x1D, xor 0x6B) at byte 0. GearDirection_Cand (byte 3): 1 while driving forward, 4 while reversing and when parked in P. It separates forward from reverse/park, but P and R are not distinguishable in this capture.";
+CM_ BO_ 1143 "E2E CRC-8 SAE-J1850 (poly 0x1D, xor 0x97) at byte 0. BrakeLampState_Cand (byte 3 bit 4, 0x40 -> 0x50) toggles exactly with the brake-pedal presses of ddt.candump (t=180.3/182.6/184.2/185.3) - CONFIRMED. DoorAjarPulse_Cand (byte 6 bit 7) gives a clean 2.3 s pulse (0x00 -> 0x80 -> 0x00, t=293.6-295.9) when the driver door was opened (DDT4all VF_SAR screen) - best door-ajar candidate, the only frame that reverts; needs a dedicated door-open recording to confirm. Related latched candidates: 0x44E byte 1 bit 6 (0xC1 -> 0x81) and 0x42E byte 0 (0x97 -> 0x98).";
+CM_ BO_ 1144 "CANDIDATE (ddt.candump): BrakePedalB_Cand (byte 7 bit 1, 0x00 -> 0x02) toggles at the same timestamps as 0x477 byte 3 bit 4 and 0x47A byte 3 - CONFIRMED brake-pedal timing against the DDT4all Traction_BRK screen.";
+CM_ BO_ 1146 "E2E CRC-8 SAE-J1850 (poly 0x1D, xor 0x6B) at byte 0. BrakePedalState_Cand (byte 3): 1 = released, 4 = pressed. REFUTES the former GearDirection_Cand reading (1 = forward, 4 = reverse/P): in ddt.candump the car sat in P the entire capture (DDT4all) and byte 3 flipped to 4 exactly during the brake-pedal presses (t=180.3, 184.2), in lockstep with 0x477 byte 3 bit 4 and 0x478 byte 7 bit 1. The earlier '4 in R and P' observation is explained by the driver keeping the pedal pressed during those shifts.";
+CM_ BO_ 1199 "CANDIDATE (ddt.candump): HVB_RemainingEnergy_0p1kWh_Cand - 9-bit field (byte 4 bits 1:0 + byte 5 bits 7:1) = 347 constant all session. DDT4all reports 'equivalent energy of 1 % SOC' = 0.5881 kWh at SoC 58.98%: 0.5881 x 58.98 = 34.69 kWh ~ 347 x 0.1 kWh. The value is frozen while SoC moves 58 -> 60% (would be 341 -> 353 if live), so it looks like a per-ignition-cycle BMS figure. Formerly named HVB_MaxCapacity_Raw. Byte 7 = 0x60 = 96 (cell count?) is an open curiosity.";
 CM_ BO_ 1339 "TIME_R1 date/time frame, confirmed by the Easylink_CAN_Waker2 C1A profile and can_utils.cpp: hour 7|5, minute 15|6, year 23|10 (+2000), second 29|6, month 39|4, day 47|5. The earlier WakeUptimeSeconds interpretation was wrong.";
 CM_ BO_ 1380 "Candidate: TripAvgCons_Cand188 = 18.8 kWh/100km across bytes 3-4";
 CM_ BO_ 1384 "Manual-marker candidate: 0x568 byte 0 was 0x44 during Sport, 0x21 Eco, 0x2A Custom and 0x23 Comfort. The Sport markers occurred while 0x44 was already selected.";
@@ -445,17 +480,18 @@ CM_ BO_ 1520 "LBC HV Battery Cell Voltages (5 cells x 12-bit BE, 1mV/bit + 2.0V)
 CM_ BO_ 1521 "LBC HV Battery Cell Voltages (5 cells x 12-bit BE, 1mV/bit + 2.0V). Reassigned from Easylink FAP_HMIcontrol_N2.";
 CM_ BO_ 1522 "LBC HV Battery Cell Voltages (5 cells x 12-bit BE, 1mV/bit + 2.0V).";
 CM_ BO_ 1524 "LBC HV Battery Cell Voltages (5 cells x 12-bit BE, 1mV/bit + 2.0V).";
-CM_ BO_ 1526 "HV_SoC mirror (0x5A * 0.5 = 45.0%)";
+CM_ BO_ 1526 "Byte 0 = HV_SoC_IntMirror (integer SoC): CONFIRMED in ddt.candump - 58 -> 59 (t=245) -> 60 (t=292) tracks the floor of DDT4all SoC 58.98% through the whole charge. Byte 2 HV_SoC_Mirror5F6 DEMOTED: constant 0x5D (46.5%) while the real SoC was 59-60% - not an SoC mirror in this state (the old '45.0% confirmed' came from a single reference-trace value).";
 CM_ BO_ 1527 "LBC HV Battery Cell Voltages (5 cells x 12-bit BE, 1mV/bit + 2.0V).";
 CM_ BO_ 1553 "Heated-seat status/feedback from the HVAC/BCM side, not the button command. The status appears 0.4-3 s after the marker; the command itself is not present on this V-CAN capture. New 1 Hz heated-seat status. Byte 3 high nibble = left level (1=off, 2=low, 3=medium, 4=high); low nibble = right level (2=off, 4=low, 6=medium, 8=high). Confirmed by new.candump markers 18-25.";
-CM_ BO_ 1558 "HV_SoC mirror (0x5A * 0.5 = 45.0%)";
+CM_ BO_ 1558 "DEMOTED by ddt.candump: HV_SoC_Mirror616 byte 0 is constant 0xB3 (89.5%) the whole session while the real SoC was 59-60% - not an SoC mirror. Meaning unresolved (was '45.0% confirmed' from a single reference-trace value).";
+CM_ BO_ 1562 "CANDIDATE HV battery current, found in drive.candump (2026-12-10 urban drive, 297 IDs): byte 1 as SIGNED 8-bit. Discharge positive: I ~ -1.33 * signed(b1) - 16 A. Evidence: (1) r=-0.97 / R2=0.94 vs physics reference (m*v*a+Paux)/V over the drive; (2) r=-0.84 vs the 0x429 b6 power gauge; (3) cross-capture: ddt.candump parked b1s=-14.5 -> +3.3 A (aux load) and charging b1s=+20.4 -> -43 A (matches ~16-17 kW / 370 V); (4) tight idle (246.8 +/- 1.1 unsigned) with 0.3 s response at regen onset; (5) slope -1.194 from the drive fit becomes ~-1.37 with a plausible 0.87 inverter efficiency. Scale uncertain +/-20% (-1.25 to -1.43); zero-current offset drifts ~5 counts between sessions, so rest current is +/-5 A uncertain. Frame: 8 Hz, DLC 6, bytes 0/3/4/5 = counter/7D/01/66. Secondary candidates: 0x5F3 byte 1 (2 Hz, ~128 + I/4.7, filtered, r=+0.96) and 0x42C byte 4 (|I|-like: rises on charge AND accel AND regen, not bipolar).";
 CM_ BO_ 1564 "ExteriorTemp_Cand = raw - 40 degC; changed from candidate to confirmed scale by the Ariya OBD reference (climate 744 4008 uses the same x - 40 scale). 0x2D -> 5 degC in new.candump.";
-CM_ BO_ 1570 "DCDC_InputPower_Raw = 10..16 in older.candump vs 4 in trace_asc";
-CM_ BO_ 1573 "New from OVMS Zoe Ph2 V-CAN: max HV charge/recuperation power = 12-bit field (byte 4 low nibble + byte 5) * 0.1 kW; observed 86.8 kW. BMS_OperatingType = byte 4 high nibble (2=AC charge, 5=driving, 7/9=DC charge); new.candump is driving (5).";
+CM_ BO_ 1570 "DCDC_InputPower_Raw (byte 5 bits 6:0) = 10..16 in older.candump vs 4 in trace_asc; in ddt.candump it reads 4 during the 14V screen where DDT4all shows 1 A HV input - a 0.1 kW/bit scaling is plausible (4 x 0.1 = 0.4 kW ~ 1.08 A x 371 V), CANDIDATE. ChargeNegotiationBit (byte 7 bit 7) sets at t=218.3 when DDT4all shows CHGStateRequest 'Power on'. ChargeActiveBit2 (byte 5 bit 1) sets at t=223.5 (Consolidated Charge Load State).";
+CM_ BO_ 1573 "New from OVMS Zoe Ph2 V-CAN: max HV charge/recuperation power = 12-bit field (byte 4 low nibble + byte 5) * 0.1 kW; observed 86.8 kW. CONFIRMED in ddt.candump: 0x1FF x 0.1 = 51.1 kW exactly matches DDT4all 'Available power of the HVB for external charge 51.1 kW' (t=145/149). BMS_OperatingType = byte 4 high nibble (2=AC charge, 5=driving, 7/9=DC charge); new.candump is driving (5). In ddt.candump the nibble goes 4 (idle, plug mated) -> 1 at charge start (t=224.8) while DDT4all reports charge type 'AC isolated', so 1 = AC charge (isolated) - VAL_ updated; 4 = precharge/standby candidate. ChargeStateByte_Cand (byte 3) cycles 00 -> 32 -> FA -> 36 -> 2F during charge negotiation (t=217.8-220.8). During charging the 12-bit field wanders 48.9-61.0 kW (not the actual ~17.5 kW charge power).";
 CM_ BO_ 1640 "Candidate: ClimSetpoint_Cand = 22.0 degC (0x7C * 0.5 - 40) in reference trace";
-CM_ BO_ 1647 "15441->15442 in older.candump (HVAC heating ON) vs 23369->23368 in trace_asc (HVAC OFF); likely HV isolation resistance (kOhm) or similar";
+CM_ BO_ 1647 "REFUTED as HV isolation resistance by ddt.candump: DDT4all RBMS reports the isolation impedance as a constant 1 MOhm (raw 5000 x 200 ohm) while this field drifts 15437 -> 15436 (-1 during charging); older.candump shows 15441 -> 15442 and trace_asc 23369 -> 23368. A slow-drifting internal value (~15.4k here, +/-1 per session), meaning unresolved - not the isolation resistance.";
 CM_ BO_ 1695 "Anti-theft VIN seed, not the full VIN: take the last 7 VIN characters, reverse them, append hex F, then send as 4 big-endian bytes on 0x69F. VIN XXXXXXXXXX9706848 -> 9706848 -> 8486079 -> 84 86 07 9F, exactly the frame in new.candump (0x69F#8486079F).";
-CM_ BO_ 1737 "Confirmed: LBC Pack Summary (PackVoltage = 355.8 -> 355.9 V, matches 96-cell sum 355.81 V; Min/Max temps 11.5/12.5 degC). OVMS Zoe Ph2 decodes HV battery current from this ID at start bit 53 (13 bits, 0.125 A/bit, offset -500, sign inverted), but new.candump/Megane has bytes 6-7 = 00 00, so the current field is not populated here. Pack voltage sags to 348.4 V under acceleration and rises to 359.3 V under regen (r=-0.96 against v*a), so it remains the best available current proxy.";
+CM_ BO_ 1737 "Confirmed: LBC Pack Summary (PackVoltage = 355.8 -> 355.9 V, matches 96-cell sum 355.81 V; Min/Max temps 11.5/12.5 degC). ddt.candump: HV_PackVoltage exactly matches DDT4all 'High voltage bus Battery side consolidated voltage 370.4 V' (t=149) - it is the battery-side voltage. ChargingActiveBit (byte 6 bit 6) sets at t=223.8 (AC charge start) and holds to the end of the capture - CONFIRMED charging-state flag. BattTemp min/max 23.5/25.5 degC consistent with DDT4all HVB 24 degC / min 23 degC. OVMS Zoe Ph2 decodes HV battery current from this ID at start bit 53 (13 bits, 0.125 A/bit, offset -500, sign inverted), but the field is not populated on this car (bytes 6-7 = 00 00 in new.candump; 40 00 while charging in ddt.candump, i.e. only the charge flag). Pack voltage sags to 348.4 V under acceleration and rises to 359.3 V under regen (r=-0.96 against v*a), so it remains the best available current proxy.";
 CM_ BO_ 1755 "Confirmed: HV_BatterySOH = 94.0% (0xBC * 0.5%)";
 CM_ BO_ 1790 "Candidate AC mains RMS voltage from the DDT4all charge session: 0x6FE bytes 3-4 (big endian) follow DDT Consolidated MainsRMSVoltage, e.g. raw 0x0680 = 229.5 V and 0x0670 = 228 V. Scale 0.1379 V/bit was fitted from 13 active-charge samples; the same field also correlates with the near-constant available charge power, so confirm on another charge session.";
 
@@ -463,10 +499,10 @@ VAL_ 791 HeatedRearWindow_Cand 0 "Off" 1 "On" ;
 VAL_ 1105 DayNightBacklight 0 "Night_0" 1 "Day" 2 "Twilight" 3 "Night" ;
 VAL_ 1105 ParkingBrakeStatus 0 "Unknown_0" 1 "Released" 2 "Engaged" 3 "Unavailable" ;
 VAL_ 1137 CruiseControlActive_Cand 0 "Off" 1 "On" ;
-VAL_ 1146 GearDirection_Cand 1 "Forward" 4 "Reverse_or_Park" ;
+VAL_ 1146 BrakePedalState_Cand 1 "Released" 4 "Pressed" ;
 VAL_ 1384 DriveMode_Cand 33 "Eco" 35 "Comfort" 42 "Custom" 68 "Sport" ;
 VAL_ 1474 AirflowMode_Cand 16 "Foot" 32 "Front" 128 "Windshield" ;
 VAL_ 1474 ClimMode 2 "Auto" 8 "Manual" ;
 VAL_ 1553 HeatedSeatLeftLevel 0 "Off" 1 "Low" 2 "Medium" 3 "High" ;
 VAL_ 1553 HeatedSeatRightLevel 0 "Off" 1 "Low" 2 "Medium" 3 "High" ;
-VAL_ 1573 BMS_OperatingType 2 "AC_Charge" 5 "Driving" 7 "DC_Charge" 9 "DC_Charge_2" ;
+VAL_ 1573 BMS_OperatingType 1 "AC_Charge_Isolated" 2 "AC_Charge" 4 "Precharge_Standby_Cand" 5 "Driving" 7 "DC_Charge" 9 "DC_Charge_2" ;
