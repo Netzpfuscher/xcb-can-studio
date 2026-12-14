@@ -66,6 +66,8 @@ const state = {
   adapterPrefs: null,
   topConnectBusy: false,
   liveMarkers: [],
+  cellResistances: new Map(),
+  cellResistanceCalculated: false,
   batteryConfig: {
     sourceMode: "dbc_pattern",
     cellCount: 96,
@@ -2068,6 +2070,8 @@ function applyBatteryConfigToUI(cfg) {
 }
 
 function resetCellResistanceResult() {
+  state.cellResistances.clear();
+  state.cellResistanceCalculated = false;
   if (el.cellResistanceResult) el.cellResistanceResult.textContent = "Cell resistance: -- mΩ";
 }
 
@@ -2174,6 +2178,9 @@ async function calculateCellResistance() {
   const oldLabel = button.textContent;
   button.textContent = "Calculating...";
   if (el.cellResistanceResult) el.cellResistanceResult.textContent = "Cell resistance: calculating...";
+  state.cellResistances.clear();
+  state.cellResistanceCalculated = false;
+  renderBatteryMap();
   await new Promise((resolve) => setTimeout(resolve, 20));
   try {
     readBatteryConfigFromUI();
@@ -2236,11 +2243,16 @@ async function calculateCellResistance() {
         minR = Math.min(minR, r);
         maxR = Math.max(maxR, r);
       }
-      if (cellCount > 0) usedCells++;
+      if (cellCount > 0) {
+        usedCells++;
+        state.cellResistances.set(cell.idx, { mOhm: (cellSum / cellCount) * 1000, intervals: cellCount });
+      }
     }
 
     if (intervals === 0) throw new Error(`No cell/current pairs met |I|≥${minCurrent} A and ΔI≥${minDelta.toFixed(1)} A`);
     const average = totalResistance / intervals;
+    state.cellResistanceCalculated = true;
+    renderBatteryMap();
     el.cellResistanceResult.textContent =
       `Cell resistance: ${(average * 1000).toFixed(2)} mΩ average · ${usedCells}/${cells.length} cells · ${intervals} intervals · |I|≥${minCurrent} A`;
     el.cellResistanceResult.title =
@@ -2353,10 +2365,13 @@ function renderBatteryMap() {
     .map((c) => {
       const ratio = (c.v - mn) / span;
       const hue = Math.round(195 - ratio * 155);
+      const resistance = state.cellResistances.get(c.idx);
+      const resistanceText = resistance ? `${resistance.mOhm.toFixed(2)} mΩ` : "—";
       return `
-        <div class="cell-tile" title="${escapeHtml(c.label || `Cell ${c.idx}`)} (0x${c.cid.toString(16).toUpperCase()})" style="background:hsla(${hue}, 70%, 45%, 0.16);border-color:hsla(${hue}, 70%, 55%, 0.45);">
+        <div class="cell-tile" title="${escapeHtml(c.label || `Cell ${c.idx}`)} (0x${c.cid.toString(16).toUpperCase()})${resistance ? ` · ${resistance.mOhm.toFixed(2)} mΩ` : ""}" style="background:hsla(${hue}, 70%, 45%, 0.16);border-color:hsla(${hue}, 70%, 55%, 0.45);">
           <div class="cell-id">C${String(c.idx).padStart(2, "0")}</div>
           <div class="cell-v" style="color:hsl(${hue}, 85%, 72%)">${c.v.toFixed(3)}</div>
+          ${state.cellResistanceCalculated ? `<div class="cell-r">${resistanceText}</div>` : ""}
         </div>
       `;
     })
@@ -2970,6 +2985,7 @@ function bindEvents() {
       meta: { format: "Live Hardware Stream", hasFd: false, markers: [] },
     };
     state.profiles.clear();
+    resetCellResistanceResult();
     state.simTime = 0;
     if (state.windowSec === "full") {
       state.windowSec = "10";

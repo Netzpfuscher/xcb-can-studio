@@ -121,7 +121,7 @@ workspace/megane-etech-xcb.dbc
 
 ### 5. Tools
 
-- **Battery Cell Map** — 96 HV cell voltages from `0x5A1`–`0x5F7` plus `0x5E0`; pack current defaults to `HV_Current_Cand`, and **Calculate Cell Resistance** reports the average ΔV/ΔI resistance in mΩ using samples above the configured current threshold.
+- **Battery Cell Map** — 96 HV cell voltages from `0x5A1`–`0x5F7` plus `0x5E0`; pack current defaults to `HV_Current_Cand`, and **Calculate Cell Resistance** reports the average ΔV/ΔI resistance in mΩ using samples above the configured current threshold and displays each cell’s average resistance under its voltage.
 - **CAN Log Replay** — transmit a saved log through a connected physical adapter, with speed and loop control.
 - **DDT4all Diagnostics** — see below.
 - **Keyboard Shortcuts** — bind keys to record, play/pause, and up to ten marker messages. Enabling shortcut mode displays a live cheat-sheet overlay with the current bindings and marker messages.
