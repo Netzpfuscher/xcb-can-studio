@@ -170,7 +170,7 @@ The calculation uses the complete loaded trace, not only the currently visible c
 - **DBC Editor & Discovery** with E2E CRC/alive-counter detection, a 64-byte bit matrix, signal testing, DBC editing, and export.
 - **96-cell HV battery map** synchronized with playback or live traffic, with a pack-current selector (default `HV_Current_Cand`) and an average cell-resistance calculator using only high-current intervals.
 - **Live recording and replay**: binary **Vector BLF** (`.blf`) recording by default, plus `.candump`/`.asc`, user markers embedded in the recording, and replay onto a physical adapter.
-- **DDT4all diagnostics**: browse the supplied `ecu_def/ecu.zip`, scan for ECUs with exact/approximate **version matching** against DDT4all `autoidents`, render original layouts, read/write parameters, use a raw request explorer, and optionally write every displayed layout value to the active BLF/candump/ASC recording as a **machine-readable JSON marker** after each refresh. Layout marker logging defaults off on every page load; chart labels are shortened while the recording keeps the full JSON. Starting a DDT4all session automatically switches the Chart & Gauges view to the live CAN stream.
+- **DDT4all diagnostics**: browse the supplied `ecu_def/ecu.zip`, scan for ECUs using **pyren-style weighted version matching** against DDT4all `autoidents` (including `?` wildcards and project filtering), render original layouts, read/write parameters, use a raw request explorer, and optionally write every displayed layout value to the active BLF/candump/ASC recording as a **machine-readable JSON marker** after each refresh. Layout marker logging defaults off on every page load; chart labels are shortened while the recording keeps the full JSON. Starting a DDT4all session automatically switches the Chart & Gauges view to the live CAN stream.
 - **Virtual ECUs** for testing without hardware: BCM, ESC/ABS, BMS, front camera, audio amplifier, HVAC, and a standard OBD-II ECM.
 - **Versioned XCB DBC and analysis**: [`megane-etech-xcb.dbc`](workspace/megane-etech-xcb.dbc) and [`DOCUMENTATION.md`](DOCUMENTATION.md).
 
@@ -329,7 +329,7 @@ The view is split into three subviews:
 Features:
 
 - DDT4all car/project names and CAN ECU filtering.
-- ECU scan across registered 11-bit and 29-bit request/response pairs, including identification by diagnostic version, supplier, software and version (`22 F1 A0/F1 8A/F1 94/F1 95`, with `10 C0`/`21 80` fallback). Multiple exact rows can occur where `ecu.zip` definitions share cumulative autoidents; the UI labels them `Exact (N)`.
+- ECU scan across registered 11-bit and 29-bit request/response pairs, including identification by diagnostic version, supplier, software and version (`22 F1 A0/F1 8A/F1 94/F1 95`, with `10 C0`/`21 80` fallback). Matching uses pyren's weighted distance (diagnostic version weighted ×1000, `?` wildcards, and project filtering); a close variant is preferred over reporting no match. Multiple exact rows can occur where `ecu.zip` definitions share cumulative autoidents; the UI labels them `Exact (N)`.
 - Session start with DDT4all presend commands and a server-side 2 s `TesterPresent` keepalive.
 - Classic CAN and CAN-FD ISO-TP.
 - Layout rendering with labels, images, display cells, units, write inputs, buttons, and confirmation for non-read-only services.
@@ -425,7 +425,7 @@ xcb-can-studio/
 npm test
 ```
 
-Current suite: **61 tests passing**, covering the bit-timing calculator, ZIP reader, DDT4all codec/catalog/service/API, identification matching, BLF read/write and recorder support, SLCAN feedback handling, and the virtual ECUs.
+Current suite: **64 tests passing**, covering the bit-timing calculator, ZIP reader, DDT4all codec/catalog/service/API, identification matching, BLF read/write and recorder support, SLCAN feedback handling, and the virtual ECUs.
 
 ---
 

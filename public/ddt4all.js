@@ -324,7 +324,8 @@ function scanFitCell(row) {
     return `<span class="ddt-pill exact" title="${escapeHtml(title)}">Exact${count > 1 ? ` (${count})` : ""}</span>`;
   }
   if (kind === "approximate") {
-    return `<span class="ddt-pill approx" title="${escapeHtml(`${info} · definition ${row.definitionVersion || "?"}`)}">~Approx</span>`;
+    const score = row.matchScore ?? row.matchDelta;
+    return `<span class="ddt-pill approx" title="${escapeHtml(`${info} · definition ${row.definitionVersion || "?"}${Number.isFinite(score) ? ` · weighted distance ${score}` : ""}`)}">~Approx</span>`;
   }
   if (kind === "none") {
     return `<span class="ddt-pill nomatch" title="${escapeHtml(info)}">No match</span>`;
@@ -490,6 +491,7 @@ async function startScan() {
               protocol: state.protocol,
               timeoutMs: Math.max(500, state.scanTimeout),
               hrefs: target.ecus.map((ecu) => ecu.href),
+              project: car,
             });
           } catch (err) {
             log("warn", `Could not identify ${target.txIdHex} → ${target.rxIdHex}: ${err.message}`);
@@ -502,7 +504,7 @@ async function startScan() {
         const exact = matches.filter((entry) => entry.matchKind === "exact");
         const approximate = matches
           .filter((entry) => entry.matchKind === "approximate")
-          .sort((a, b) => (a.delta ?? Number.MAX_SAFE_INTEGER) - (b.delta ?? Number.MAX_SAFE_INTEGER));
+          .sort((a, b) => (a.matchScore ?? a.delta ?? Number.MAX_SAFE_INTEGER) - (b.matchScore ?? b.delta ?? Number.MAX_SAFE_INTEGER));
         const selected = exact.length ? exact : approximate.slice(0, 1);
         const selectedHrefs = new Set(selected.map((entry) => entry.href));
         const byHref = new Map(target.ecus.map((ecu) => [ecu.href, ecu]));
@@ -534,6 +536,7 @@ async function startScan() {
               matchKind: match.matchKind,
               definitionVersion: match.definitionVersion,
               matchDelta: match.delta,
+              matchScore: match.matchScore,
               exactGroupSize: exact.length,
             });
           }
@@ -561,7 +564,11 @@ async function startScan() {
             `Found ${target.txIdHex} → ${target.rxIdHex}: ${exact.length} exact version match(es)${exact.length > 1 ? " (definitions share cumulative autoidents; choose the right variant)" : ""}`
           );
         } else if (approximate.length) {
-          log("warn", `Found ${target.txIdHex} → ${target.rxIdHex}: only an approximate version match`);
+          const bestApprox = approximate[0];
+          log(
+            "warn",
+            `Found ${target.txIdHex} → ${target.rxIdHex}: closest version match (weighted distance ${bestApprox?.matchScore ?? bestApprox?.delta ?? "?"})`
+          );
         } else if (identity) {
           log("warn", `Found ${target.txIdHex} → ${target.rxIdHex}: no matching DDT4all version`);
         } else {

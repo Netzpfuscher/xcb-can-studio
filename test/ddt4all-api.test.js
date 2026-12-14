@@ -136,6 +136,7 @@ test("the Virtual adapter exposes emulated ECUs to scan, probe and read", async 
       protocol: "can",
       timeoutMs: 500,
       hrefs: bcmTarget.ecus.map((ecu) => ecu.href),
+      project: "XCB",
     }),
   });
   assert.equal(identify.status, 200);
@@ -144,6 +145,7 @@ test("the Virtual adapter exposes emulated ECUs to scan, probe and read", async 
   assert.equal(identifyBody.identity.diagVersion, "145");
   assert.ok(identifyBody.identity.supplier.includes("CONTINENTAL"));
   assert.ok(identifyBody.matches.some((match) => match.matchKind === "exact"));
+  assert.ok(identifyBody.matches.some((match) => match.matchScore === 0));
 
   const read = await fetch(`${base}/api/ddt4all/read`, {
     method: "POST",

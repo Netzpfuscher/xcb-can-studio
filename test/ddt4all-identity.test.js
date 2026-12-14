@@ -23,7 +23,7 @@ test("parses the DDT4all UDS identification DIDs", () => {
   assert.equal(identity.version, "0800");
 });
 
-test("matches exact autoidents with prefix semantics", () => {
+test("matches exact autoidents with an exact identity", () => {
   const result = matchAutoidents(
     [
       {
@@ -67,6 +67,62 @@ test("falls back to the closest approximate version", () => {
   assert.equal(result.exact.length, 0);
   assert.equal(result.approximate.version, "07F0");
   assert.ok(result.approximate.delta < 32);
+});
+
+test("uses a weighted score when supplier and software fields differ slightly", () => {
+  const result = matchAutoidents(
+    [
+      {
+        diagnostic_version: "91",
+        supplier_code: "CONTINENTAL AUTOMOTIVE",
+        soft_version: "14292A",
+        version: "0800",
+      },
+    ],
+    {
+      ...identity,
+      supplier: "CONTINENTAL AUTOMOTIVE LTD",
+      soft: "14292B",
+      version: "0801",
+    }
+  );
+  assert.equal(result.exact.length, 0);
+  assert.equal(result.approximate.version, "0800");
+  assert.ok(result.approximate.matchScore > 0);
+  assert.ok(result.approximate.matchScore < 1000);
+  assert.equal(result.ranked[0].matchKind, "approximate");
+});
+
+test("supports pyren-style question-mark wildcards in AutoIdents", () => {
+  const result = matchAutoidents(
+    [
+      {
+        diagnostic_version: "91",
+        supplier_code: "CONTINENTAL ?UTOMOTIVE",
+        soft_version: "14292?",
+        version: "08?0",
+      },
+    ],
+    identity
+  );
+  assert.equal(result.exact.length, 1);
+  assert.equal(result.exact[0].matchScore, 0);
+});
+
+test("prefers a project candidate and still allows an exact other-project identity", () => {
+  const candidates = [
+    {
+      diagnostic_version: "91",
+      supplier_code: "CONTINENTAL AUTOMOTIVE",
+      soft_version: "14292A",
+      version: "0800",
+    },
+  ];
+  const allowed = matchAutoidents(candidates, identity, { project: "XCB", projects: ["XCB"] });
+  assert.equal(allowed.exact.length, 1);
+
+  const otherProject = matchAutoidents(candidates, identity, { project: "OTHER", projects: ["XCB"] });
+  assert.equal(otherProject.exact.length, 1);
 });
 
 test("does not exact-match a different diagnostic version or supplier", () => {

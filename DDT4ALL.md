@@ -20,7 +20,7 @@ The **session status, Start / Connect and Stop Session** controls stay visible i
 
 - **Car/project selection** from the DDT4all `db.json` metadata and `lib/ddt4all/projects.json` names (e.g. `[XCB] - Renault Megane E-Tech (EV)`).
 - **ECU selection** filtered to CAN ECUs for that car (KWP2000 / ISO8 / DoIP ECUs are listed only if they claim CAN; only CAN is executable by this view).
-- **ECU scan**: probes every Classic CAN and 29-bit request/response pair registered for the selected car with UDS `TesterPresent`, then reads the Renault/UDS identification DIDs `22 F1 A0`, `22 F1 8A`, `22 F1 94` and `22 F1 95` (falling back to `10 C0` + `21 80`). The result is matched against the definition's `autoidents` in `ecu.zip`: exact match, closest approximate version, or no matching definition. A negative UDS response still counts as a found address. The scan can be stopped and uses a configurable per-address timeout.
+- **ECU scan**: probes every Classic CAN and 29-bit request/response pair registered for the selected car with UDS `TesterPresent`, then reads the Renault/UDS identification DIDs `22 F1 A0`, `22 F1 8A`, `22 F1 94` and `22 F1 95` (falling back to `10 C0` + `21 80`). The result is matched against the definition's `autoidents` in `ecu.zip` using pyren's weighted distance: numeric/hex fields compare by absolute value, text fields compare character-by-character with `?` wildcards, the diagnostic version is weighted ×1000, and definitions from other DDT4all projects are excluded unless they match exactly. Exact matches are labelled **Exact**; the closest non-exact candidate is labelled **~Approx** and its weighted distance is shown in the tooltip. A negative UDS response still counts as a found address. The scan can be stopped and uses a configurable per-address timeout.
 - **Layout screen rendering** exactly from the `.json.layout` file in `ecu.zip`:
   - absolute-positioned labels, background labels and `::pic:` images from `graphics/`
   - display cells with units, scaling, signed/unsigned, big/little endian and value lists
@@ -113,7 +113,7 @@ public/ddt4all.js  ◄── JSON APIs ──────────┘
 | `lib/ddt4all/ecuData.js` | Bit-exact JS port of DDT4all's `EcuData.getDisplayValue` / `setValue` (endianness, bit offsets, scaling, signedness, lists, ASCII, Python-compatible `%.Nf` rounding). |
 | `lib/ddt4all/catalog.js` | `db.json` / project names / ECU metadata / layout index / screen-specific request subsets / request explorer / graphics. |
 | `lib/ddt4all/service.js` | Serialized diagnostic request execution, session start/stop, tester-present keepalive, ECU identification (version/supplier/soft/version DIDs), error/NRC mapping. |
-| `lib/ddt4all/ecuIdentity.js` | DDT4all-compatible identification parsing and `autoidents` matching (exact prefix match plus closest approximate version). |
+| `lib/ddt4all/ecuIdentity.js` | DDT4all-compatible identification parsing and pyren-style weighted `autoidents` matching, including `?` wildcards and project filtering. |
 | `lib/ddt4all/virtualEcus.js` | DDT4all-aware virtual ECU responder: synthetic values, identification DIDs from the definition's newest (last) `autoident`, write/read state reflection and the standard OBD-II ECM. |
 | `lib/virtualBus.js` | In-process host ↔ virtual-ECU bus used by the Virtual adapter. |
 | `lib/ddt4all/projects.json` | Derived `project code → friendly car name` mapping from DDT4all's `projects.json` (184 entries). |
@@ -133,7 +133,7 @@ public/ddt4all.js  ◄── JSON APIs ──────────┘
 | `GET /api/ddt4all/ecus?car=XCB` | CAN ECUs for a car. |
 | `GET /api/ddt4all/scan-targets?car=XCB` | Unique CAN request/response pairs (11-bit and 29-bit) plus the ECU definitions registered at each address. |
 | `POST /api/ddt4all/scan-probe` | `{ txId, rxId, ext, protocol, timeoutMs }` — probe one pair with TesterPresent. |
-| `POST /api/ddt4all/scan-identify` | `{ txId, rxId, ext, protocol, timeoutMs, hrefs[] }` — read the ECU identification DIDs, fall back to `10 C0`/`21 80`, and match the result against the supplied DDT4all definitions. Returns `identity`, `identification` diagnostics and per-`href` `matches` (`exact`, `approximate`, `none`). |
+| `POST /api/ddt4all/scan-identify` | `{ txId, rxId, ext, protocol, timeoutMs, hrefs[], project }` — read the ECU identification DIDs, fall back to `10 C0`/`21 80`, and match the result against the supplied DDT4all definitions. Returns `identity`, `identification` diagnostics and per-`href` `matches` (`exact`, `approximate`, `none`) with a weighted `matchScore`. |
 | `GET /api/ddt4all/ecu?href=...` | ECU metadata, layout index, session command, request/data counts. |
 | `GET /api/ddt4all/screen?href=...&name=...` | One layout screen plus only the requests/data it references. |
 | `GET /api/ddt4all/requests?href=...&search=&offset=&limit=` | Request Explorer page. |
@@ -200,7 +200,7 @@ The DDT4all virtual ECUs are generated from the definitions in the installed `ec
 1. Open **Adapter Setup & Live → Virtual CANable 2.5 Simulator** and connect/start the adapter in **Normal** mode.
 2. Open **Tools → DDT4all Diagnostics → Connection & ECU Scan**. The adapter metadata lists the attached virtual ECUs.
 3. Click **Scan ECUs**. The six virtual address pairs respond and their matching ECU rows carry a **Virtual** badge.
-   The virtual ECU reports the **newest (last) autoident** of its definition. This normally yields one exact match, but shared/cumulative autoidents in `ecu.zip` can still produce several exact definitions at one address. Enable **Show non-matching ECUs** to list every other DDT4all version stored at that address and choose one manually.
+   The virtual ECU reports the **newest (last) autoident** of its definition. This normally yields one exact match, but shared/cumulative autoidents in `ecu.zip` can still produce several exact definitions at one address. Weighted matching may also select the closest non-exact definition when an exact one does not exist. Enable **Show non-matching ECUs** to list every other DDT4all version stored at that address and choose one manually.
 4. Select a **Virtual** result to load that ECU definition and open **Layout**. Start the session and the layout values update from the emulated ECU.
 
 > Only the exact ECU definitions listed above are fully emulated. Other variants stored at the same address can be selected, but the virtual ECU may not understand their request bytes. Prefer the row marked **Virtual**. The virtual bus must be in Normal or loopback mode; Silent mode blocks transmissions.
@@ -212,9 +212,9 @@ The DDT4all virtual ECUs are generated from the definitions in the installed `ec
 - DDT4all's `shiftbytescount` special handling for some DTC screens is not reproduced; normal request/response layouts are.
 - A DDT4all layout with no screens falls back to the Request Explorer rather than an empty canvas.
 - `ecu.zip` is read in place; no files are extracted to disk.
-- ECU version matching depends on the definition's `autoidents`. Definitions with no `autoidents` can only be shown as **Unverified** after an address response; the scan cannot prove that they fit.
+- ECU version matching depends on the definition's `autoidents`. Definitions with no `autoidents` can only be shown as **Unverified** after an address response; the scan cannot prove that they fit. Matching follows pyren's `ecuSearch` weighting, so an ECU with a known supplier/soft/version pattern will normally get a closest candidate rather than a `No match` result.
 - KWP2000/ISO8/DoIP ECUs are outside this UI's executable path and are not version-matched here.
-- The scan shows every exact `autoidents` match at an address. Multiple exact rows are expected when several definition files declare the same or cumulative software versions. For example, the three `FrontCamera_SUV_SW7p2` files contain the same autoidents, and the later audio/RBMS/ESC files repeat earlier versions in their lists. DDT4all itself stops at its first exact match, which hides the ambiguity rather than resolving it.
+- The scan shows every exact `autoidents` match at an address; when there is no exact match it shows the closest non-exact candidate. Multiple exact rows are expected when several definition files declare the same or cumulative software versions. For example, the three `FrontCamera_SUV_SW7p2` files contain the same autoidents, and the later audio/RBMS/ESC files repeat earlier versions in their lists. DDT4all itself stops at its first exact match, which hides the ambiguity rather than resolving it. A `~Approx` result is a ranked suggestion, not proof that the definition fits the ECU.
 
 ---
 
