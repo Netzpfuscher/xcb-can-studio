@@ -63,6 +63,8 @@ const state = {
   lastGaugeSignature: "",
   savedLayouts: {},
   selectedLayout: "",
+  adapterPrefs: null,
+  topConnectBusy: false,
   liveMarkers: [],
   batteryConfig: {
     sourceMode: "dbc_pattern",
@@ -108,6 +110,7 @@ const state = {
 
 const el = {
   activeFilesSummary: document.getElementById("activeFilesSummary"),
+  btnTopConnect: document.getElementById("btnTopConnect"),
   btnMainRecStart: document.getElementById("btnMainRecStart"),
   btnMainRecPause: document.getElementById("btnMainRecPause"),
   btnMainRecStop: document.getElementById("btnMainRecStop"),
@@ -316,6 +319,7 @@ async function init() {
   bindEvents();
   connectSse();
   state.selectedLayout = localStorage.getItem("xcb.selectedLayout") || "";
+  loadAdapterPrefs();
   await fetchSavedLayouts();
   await loadWorkspaceList(true);
   if (state.selectedLayout && state.savedLayouts[state.selectedLayout]) {
@@ -658,6 +662,66 @@ function connectSse() {
   });
 }
 
+function adapterSettingsFromControls() {
+  return {
+    transport: el.adpTransport.value,
+    target: el.adpDeviceSelect.value || state.adapterPrefs?.target || "",
+    nominalBitrate: Number(el.cfgNomBaud.value),
+    nominalSamplePct: Number(el.cfgNomSample.value),
+    enableFd: el.cfgEnableFd.checked,
+    dataBitrate: Number(el.cfgDataBaud.value),
+    dataSamplePct: Number(el.cfgDataSample.value),
+    mode: el.cfgBusMode.value,
+    autoRetransmit: el.cfgRetransmit.checked,
+    autoRecover: el.cfgAutoRecover.checked,
+    termination: el.cfgTermination.checked,
+  };
+}
+
+function saveAdapterPrefs() {
+  state.adapterPrefs = adapterSettingsFromControls();
+  try {
+    localStorage.setItem("xcb.adapterPrefs", JSON.stringify(state.adapterPrefs));
+  } catch {}
+}
+
+function loadAdapterPrefs() {
+  let prefs = null;
+  try {
+    prefs = JSON.parse(localStorage.getItem("xcb.adapterPrefs") || "null");
+  } catch {}
+  if (!prefs || typeof prefs !== "object") {
+    state.adapterPrefs = null;
+    return;
+  }
+  state.adapterPrefs = prefs;
+  if (prefs.transport && Array.from(el.adpTransport.options).some((option) => option.value === prefs.transport)) {
+    el.adpTransport.value = prefs.transport;
+  }
+  const setSelect = (input, value) => {
+    if (value === undefined || value === null) return;
+    if (Array.from(input.options).some((option) => option.value === String(value))) input.value = String(value);
+  };
+  setSelect(el.cfgNomBaud, prefs.nominalBitrate);
+  setSelect(el.cfgNomSample, prefs.nominalSamplePct);
+  if (prefs.enableFd !== undefined) el.cfgEnableFd.checked = Boolean(prefs.enableFd);
+  setSelect(el.cfgDataBaud, prefs.dataBitrate);
+  setSelect(el.cfgDataSample, prefs.dataSamplePct);
+  setSelect(el.cfgBusMode, prefs.mode);
+  if (prefs.autoRetransmit !== undefined) el.cfgRetransmit.checked = Boolean(prefs.autoRetransmit);
+  if (prefs.autoRecover !== undefined) el.cfgAutoRecover.checked = Boolean(prefs.autoRecover);
+  if (prefs.termination !== undefined) el.cfgTermination.checked = Boolean(prefs.termination);
+  // The device select is populated asynchronously by scanAdapters().
+}
+
+function updateTopConnectButton() {
+  if (!el.btnTopConnect) return;
+  const connected = Boolean(state.adapterSnap?.connected);
+  el.btnTopConnect.textContent = state.topConnectBusy ? (connected ? "Disconnecting..." : "Connecting...") : connected ? "Disconnect" : "Connect";
+  el.btnTopConnect.disabled = state.topConnectBusy;
+  el.btnTopConnect.className = `btn btn-sm ${connected ? "" : "btn-primary"}`;
+}
+
 function applyAdapterSnapshot(snap) {
   state.adapterSnap = snap;
 
@@ -743,6 +807,7 @@ function applyAdapterSnapshot(snap) {
 
   el.recBadgePill.style.display = isRec ? "inline-flex" : "none";
   el.recBadgePill.innerHTML = isPaused ? `PAUSED` : `<span class="rec-dot"></span> REC`;
+  updateTopConnectButton();
 }
 
 function appendAdapterLog(text) {
@@ -771,6 +836,11 @@ function refreshDeviceSelect() {
     el.adpDeviceSelect.innerHTML = list
       .map((d) => `<option value="${escapeHtml(d.id)}">${escapeHtml(d.label)} — ${escapeHtml(d.detail || d.path)}</option>`)
       .join("");
+  }
+  const preferred = state.adapterPrefs?.target;
+  if (preferred && state.adapterPrefs?.transport === el.adpTransport.value) {
+    const option = Array.from(el.adpDeviceSelect.options).find((entry) => entry.value === preferred);
+    if (option) el.adpDeviceSelect.value = preferred;
   }
 }
 
@@ -2589,8 +2659,44 @@ function bindEvents() {
   });
 
   // Adapter Setup Events
-  el.adpTransport.addEventListener("change", refreshDeviceSelect);
+  el.adpTransport.addEventListener("change", () => {
+    refreshDeviceSelect();
+    if (state.adapterPrefs) {
+      state.adapterPrefs.transport = el.adpTransport.value;
+    }
+  });
   el.btnScanAdapters.addEventListener("click", scanAdapters);
+
+  el.btnTopConnect.addEventListener("click", async () => {
+    if (state.topConnectBusy) return;
+    state.topConnectBusy = true;
+    updateTopConnectButton();
+    try {
+      if (state.adapterSnap?.connected) {
+        await apiPost("/api/adapter/disconnect");
+        state.liveHwMode = false;
+        updateTimeReadout();
+        appendAdapterLog("Adapter disconnected.");
+      } else {
+        const prefs = state.adapterPrefs || {};
+        const transport = el.adpTransport.value || prefs.transport || "slcan";
+        const target = el.adpDeviceSelect.value || prefs.target || "";
+        const res = await apiPost("/api/adapter/connect", { transport, target });
+        appendAdapterLog(`Connected: ${res.info.board || res.info.product} (${res.info.firmwareType} ${res.info.firmwareVersion})`);
+        saveAdapterPrefs();
+        const cfg = { ...adapterSettingsFromControls(), busloadIntervalMs: 500 };
+        await apiPost("/api/adapter/start", cfg);
+        saveAdapterPrefs();
+        beginLiveChartBuffer();
+        appendAdapterLog("Live CAN stream started via top-bar Connect.");
+      }
+    } catch (err) {
+      appendAdapterLog(`Top-bar ${state.adapterSnap?.connected ? "disconnect" : "connect"} failed: ${err.message}`);
+    } finally {
+      state.topConnectBusy = false;
+      updateTopConnectButton();
+    }
+  });
 
   el.btnConnectAdapter.addEventListener("click", async () => {
     try {
@@ -2599,6 +2705,7 @@ function bindEvents() {
       appendAdapterLog(`Connecting via ${transport} (${target || "default"})...`);
       const res = await apiPost("/api/adapter/connect", { transport, target });
       appendAdapterLog(`Connected: ${res.info.board || res.info.product} (${res.info.firmwareType} ${res.info.firmwareVersion})`);
+      saveAdapterPrefs();
     } catch (err) {
       appendAdapterLog(`Connect failed: ${err.message}`);
     }
@@ -2671,18 +2778,7 @@ function bindEvents() {
 
   el.btnStartLive.addEventListener("click", async () => {
     try {
-      const cfg = {
-        nominalBitrate: Number(el.cfgNomBaud.value),
-        nominalSamplePct: Number(el.cfgNomSample.value),
-        enableFd: el.cfgEnableFd.checked,
-        dataBitrate: Number(el.cfgDataBaud.value),
-        dataSamplePct: Number(el.cfgDataSample.value),
-        mode: el.cfgBusMode.value,
-        autoRetransmit: el.cfgRetransmit.checked,
-        autoRecover: el.cfgAutoRecover.checked,
-        termination: el.cfgTermination.checked,
-        busloadIntervalMs: 500,
-      };
+      const cfg = { ...adapterSettingsFromControls(), busloadIntervalMs: 500 };
       const res = await apiPost("/api/adapter/start", cfg);
       const nom = res.timings?.nominalTiming;
       const dat = res.timings?.dataTiming;
@@ -2690,6 +2786,7 @@ function bindEvents() {
         `Nom: ${nom.actualBaud} bps (${nom.actualSamplePct}% SP, BRP=${nom.brp}, Seg1=${nom.seg1}, Seg2=${nom.seg2}, SJW=${nom.sjw})` +
         (dat ? ` | FD Data: ${dat.actualBaud} bps (${dat.actualSamplePct}% SP, BRP=${dat.brp}, Seg1=${dat.seg1}, Seg2=${dat.seg2}, SJW=${dat.sjw})` : " | Classic CAN");
 
+      saveAdapterPrefs();
       beginLiveChartBuffer();
       appendAdapterLog("Live CAN stream started.");
     } catch (err) {

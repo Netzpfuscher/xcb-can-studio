@@ -18,9 +18,10 @@
       </div>
 
       <div class="file-controls">
+        <button id="btnTopConnect" class="btn btn-sm" title="Connect to the last used adapter and start the live CAN stream">Connect</button>
         <div class="control-group" title="Record live CAN/CAN-FD frames to a dump file in the workspace while viewing charts">
           <span class="control-label">Record</span>
-          <button id="btnMainRecStart" class="btn btn-primary btn-sm" title="Start recording live frames to a new .candump or .asc file">Rec</button>
+          <button id="btnMainRecStart" class="btn btn-red btn-sm" title="Start recording live frames to a new .candump or .asc file">Rec</button>
           <button id="btnMainRecPause" class="btn btn-sm" disabled title="Temporarily pause or resume writing frames to the active dump file">Pause</button>
           <button id="btnMainRecStop" class="btn btn-sm" disabled title="Finish recording, close the dump file, and add it to the Files tab">Stop</button>
           <span id="mainRecCounter" style="font-family:var(--mono);font-size:11px;color:var(--text-dim);min-width:60px;" title="Recorded frame count">Idle</span>
@@ -388,7 +389,7 @@
                   </div>
                 </div>
                 <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-                  <button id="btnRecStart" class="btn btn-primary btn-sm">Start Recording</button>
+                  <button id="btnRecStart" class="btn btn-red btn-sm">Start Recording</button>
                   <button id="btnRecPause" class="btn btn-sm" disabled>Pause</button>
                   <button id="btnRecStop" class="btn btn-sm" disabled>Stop &amp; Save</button>
                   <span id="recStatsText" style="font-family:var(--mono);font-size:11px;color:var(--text-dim);">0 frames | 0 B</span>

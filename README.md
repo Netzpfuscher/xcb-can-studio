@@ -107,7 +107,8 @@ workspace/megane-etech-xcb.dbc
 - Configure Classic CAN or CAN-FD nominal/data bitrates.
 - Query Elmue firmware, MCU, clock, capabilities, serial number, and limits.
 - Start/stop the bus, send frames, recover from Bus-Off, and blink the adapter LEDs.
-- Record live traffic and inject timestamped markers.
+- The last used adapter target and CAN/CAN-FD bus settings are saved in the browser. The top-bar **Connect/Disconnect** button reconnects with those settings and starts the live stream immediately.
+- Record live traffic and inject timestamped markers; the top-bar **Rec** control is red.
 - Windows-specific **Release COM Port** action for stale serial bridges.
 
 ### 4. DBC Editor & Discovery

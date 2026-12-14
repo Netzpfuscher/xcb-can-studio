@@ -1380,3 +1380,11 @@ table.can-table tr.selected { background: rgba(56, 189, 248, 0.14); }
   white-space: nowrap;
   max-width: 270px;
 }
+
+/* Record buttons */
+.btn-red {
+  background: rgba(248, 113, 113, 0.16);
+  border-color: rgba(248, 113, 113, 0.65);
+  color: var(--red);
+}
+.btn-red:hover { background: rgba(248, 113, 113, 0.28); border-color: var(--red); }
