@@ -26,6 +26,9 @@ const el = {
   refreshMs: document.getElementById("ddtRefreshMs"),
   start: document.getElementById("ddtStart"),
   stop: document.getElementById("ddtStop"),
+  backup: document.getElementById("ddtBackup"),
+  backupStatus: document.getElementById("ddtBackupStatus"),
+  backupLinks: document.getElementById("ddtBackupLinks"),
   refreshNow: document.getElementById("ddtRefreshNow"),
   refreshStatus: document.getElementById("ddtRefreshStatus"),
   scan: document.getElementById("ddtScan"),
@@ -77,6 +80,8 @@ const state = {
   refreshMs: 250,
   sessionActive: false,
   sessionInfo: null,
+  backuping: false,
+  backupCancel: false,
   adapter: null,
   lastSessionStartAt: 0,
   sessionStartToken: 0,
@@ -213,12 +218,19 @@ function adapterLabel(adapter) {
 function updateSessionButtons() {
   const busReady = Boolean(state.adapter?.connected && state.adapter?.streaming);
   const ready = busReady && Boolean(state.meta) && state.meta.supported !== false;
-  if (el.start) el.start.disabled = !ready || state.sessionActive || state.scanning;
-  if (el.stop) el.stop.disabled = !state.sessionActive;
-  if (el.scan) el.scan.disabled = !busReady || !el.car?.value || state.scanning;
+  if (el.start) el.start.disabled = !ready || state.sessionActive || state.scanning || state.backuping;
+  if (el.stop) el.stop.disabled = !state.sessionActive || state.backuping;
+  if (el.backup) {
+    el.backup.disabled = !state.sessionActive || state.scanning;
+    el.backup.textContent = state.backuping ? "Cancel Backup" : "Backup ECU";
+  }
+  if (el.scan) el.scan.disabled = !busReady || !el.car?.value || state.scanning || state.backuping;
   if (el.scanStop) el.scanStop.disabled = !state.scanning;
-  if (el.scanTimeout) el.scanTimeout.disabled = state.scanning;
-  if (el.scanIdentify) el.scanIdentify.disabled = state.scanning;
+  if (el.scanTimeout) el.scanTimeout.disabled = state.scanning || state.backuping;
+  if (el.scanIdentify) el.scanIdentify.disabled = state.scanning || state.backuping;
+  if (el.car) el.car.disabled = state.backuping;
+  if (el.ecu) el.ecu.disabled = state.backuping;
+  if (el.protocol) el.protocol.disabled = state.backuping;
 }
 
 async function refreshAdapterStatus(showLog = false) {
@@ -1612,6 +1624,7 @@ async function startSession() {
 }
 
 async function stopSession(showLog = true, reason = "") {
+  if (state.backuping) state.backupCancel = true;
   const wasActive = state.sessionActive;
   state.sessionStartToken++;
   state.sessionActive = false;
@@ -1635,6 +1648,210 @@ async function stopSession(showLog = true, reason = "") {
   } else {
     setBadge("Adapter offline", "err");
   }
+}
+
+
+function setBackupStatus(text, kind = "info") {
+  if (!el.backupStatus) return;
+  if (!text) {
+    el.backupStatus.style.display = "none";
+    el.backupStatus.textContent = "";
+    return;
+  }
+  el.backupStatus.style.display = "inline-block";
+  el.backupStatus.className = `badge badge-${kind}`;
+  el.backupStatus.textContent = text;
+}
+
+function downloadBackupFallback(fileName, content) {
+  try {
+    const blob = new Blob([content], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = fileName;
+    a.click();
+    URL.revokeObjectURL(url);
+  } catch {}
+}
+
+async function backupEcu() {
+  if (state.backuping) {
+    state.backupCancel = true;
+    if (el.backup) el.backup.textContent = "Cancelling...";
+    log("info", "Cancelling ECU backup after the current batch...");
+    return;
+  }
+  if (!state.sessionActive || !state.meta) {
+    log("warn", "Start an ECU diagnostic session before making a backup.");
+    return;
+  }
+
+  let plan;
+  try {
+    plan = await apiGet(`/api/ddt4all/backup-plan?href=${encodeURIComponent(state.meta.href)}`);
+  } catch (err) {
+    log("error", `Could not build ECU backup plan: ${err.message}`);
+    return;
+  }
+  const requests = Array.isArray(plan.requests) ? plan.requests : [];
+  if (!requests.length) {
+    log("warn", "No read-only requests are available for this ECU definition.");
+    return;
+  }
+  const confirmed = window.confirm(
+    `Read ${requests.length.toLocaleString()} unique read-only requests from ${plan.ecuname || state.meta.ecuname}?\n\n` +
+      "This is the same read-only request dump Pyren uses for an ECU backup. " +
+      "Requests are sent serially and may take several minutes. Use Cancel Backup to stop early."
+  );
+  if (!confirmed) return;
+
+  state.backuping = true;
+  state.backupCancel = false;
+  if (el.backupLinks) el.backupLinks.innerHTML = "";
+  setBackupStatus(`Backup 0/${requests.length}`, "info");
+  updateSessionButtons();
+  log("info", `Starting ECU backup of ${plan.ecuname || state.meta.ecuname}: ${requests.length} unique read-only request(s).`);
+
+  const startedAt = new Date();
+  const collected = [];
+  let okCount = 0;
+  let failedCount = 0;
+  let noResponseCount = 0;
+  let aborted = false;
+  const batchSize = 4;
+  const batchTimeoutMs = 250;
+
+  for (let index = 0; index < requests.length; index += batchSize) {
+    if (state.backupCancel) {
+      aborted = true;
+      break;
+    }
+    const batch = requests.slice(index, index + batchSize);
+    let data;
+    try {
+      data = await apiPost("/api/ddt4all/read", {
+        href: plan.href || state.meta.href,
+        protocol: state.protocol,
+        requests: batch.map((request) => request.name),
+        timeoutMs: batchTimeoutMs,
+      });
+    } catch (err) {
+      aborted = true;
+      log("error", `ECU backup stopped: ${err.message}`);
+      for (const request of batch) {
+        failedCount++;
+        collected.push({
+          name: request.name,
+          aliases: request.aliases || [request.name],
+          sentHex: request.sentbytes,
+          ok: false,
+          error: err.message,
+        });
+      }
+      break;
+    }
+    const resultsByName = new Map((data.results || []).map((result) => [result.request, result]));
+    for (const request of batch) {
+      const result = resultsByName.get(request.name) || { ok: false, error: "No result for request" };
+      const sentHex = String(result.sentHex || request.sentbytes || "").toUpperCase();
+      const responseHex = String(result.pduHex || result.rawPduHex || "").toUpperCase();
+      if (result.ok) okCount++;
+      else failedCount++;
+      if (result.noResponse) noResponseCount++;
+      collected.push({
+        name: request.name,
+        aliases: request.aliases || [request.name],
+        sentHex,
+        responseHex,
+        ok: Boolean(result.ok),
+        noResponse: Boolean(result.noResponse),
+        elapsedMs: result.elapsedMs ?? null,
+        error: result.error || null,
+        errorName: result.errorName || null,
+        nrc: result.nrc ?? null,
+        nrcName: result.nrcName || null,
+        values: result.values || null,
+      });
+    }
+    const done = Math.min(requests.length, index + batch.length);
+    setBackupStatus(`Backup ${done}/${requests.length} · ${okCount} ok · ${failedCount} failed`, "info");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+
+  const completed = !aborted && collected.length === requests.length;
+  if (el.backupStatus) {
+    el.backupStatus.textContent = `Backup ${collected.length}/${requests.length} · ${okCount} ok · ${failedCount} failed`;
+  }
+
+  const stamp = startedAt.toISOString().replace(/[:.]/g, "-").replace("T", "_").replace("Z", "");
+  const safeEcu = String(plan.ecuname || state.meta.ecuname || "ecu").replace(/[^a-zA-Z0-9._-]/g, "_");
+  const baseName = `${stamp}_${safeEcu}`;
+  const backup = {
+    schema: "xcb.ecu-backup",
+    version: 1,
+    createdAt: startedAt.toISOString(),
+    completed,
+    aborted,
+    project: el.car?.value || "",
+    href: plan.href || state.meta.href,
+    ecuname: plan.ecuname || state.meta.ecuname,
+    protocol: state.protocol,
+    txIdHex: state.meta.obd?.txIdHex || state.sessionInfo?.txIdHex || null,
+    rxIdHex: state.meta.obd?.rxIdHex || state.sessionInfo?.rxIdHex || null,
+    session: state.sessionInfo || null,
+    plan: {
+      totalDefinitionRequests: plan.totalRequests ?? null,
+      uniqueReadRequests: requests.length,
+    },
+    progress: {
+      processed: collected.length,
+      ok: okCount,
+      failed: failedCount,
+      noResponse: noResponseCount,
+    },
+    requests: collected,
+  };
+  const pyrenDump = collected
+    .filter((request) => request.responseHex)
+    .map((request) => `${request.sentHex || ""}:${request.responseHex}`)
+    .join("\n") + (collected.some((request) => request.responseHex) ? "\n" : "");
+  const jsonText = JSON.stringify(backup, null, 2);
+
+  let saved = null;
+  try {
+    saved = await apiPost("/api/ddt4all/backup-save", {
+      baseName,
+      json: jsonText,
+      pyren: pyrenDump,
+    });
+  } catch (err) {
+    log("warn", `Could not save ECU backup to the workspace (${err.message}); downloading instead.`);
+    downloadBackupFallback(`${baseName}.json`, jsonText);
+  }
+
+  if (saved?.files?.length) {
+    const names = saved.files.map((file) => file.name).join(", ");
+    log(
+      "ok",
+      `ECU backup ${completed ? "complete" : "saved (partial)"}: ${okCount} ok, ${failedCount} failed, ${collected.length}/${requests.length} processed. Saved ${names} in the workspace ecu-backups folder.`
+    );
+    if (el.backupLinks) {
+      el.backupLinks.innerHTML = saved.files
+        .map((file) => {
+          const label = file.kind === "json" ? "Download JSON" : "Download Pyren TXT";
+          return `<a class="btn btn-sm" href="${escapeHtml(file.url)}" download title="${escapeHtml(file.name)}">${label}</a>`;
+        })
+        .join("");
+    }
+    setBackupStatus(`Backup saved · ${okCount} ok · ${failedCount} failed`, failedCount ? "warn" : "ok");
+  } else if (!saved) {
+    setBackupStatus(`Backup downloaded · ${okCount} ok · ${failedCount} failed`, failedCount ? "warn" : "ok");
+  }
+
+  state.backuping = false;
+  state.backupCancel = false;
+  updateSessionButtons();
 }
 
 function updateExplorerContext() {
@@ -1940,6 +2157,7 @@ function bindEvents() {
   });
   el.start?.addEventListener("click", () => startSession());
   el.stop?.addEventListener("click", () => stopSession(true));
+  el.backup?.addEventListener("click", () => backupEcu());
   el.scan?.addEventListener("click", () => startScan());
   el.scanStop?.addEventListener("click", () => cancelScan(true));
   el.scanTimeout?.addEventListener("change", () => {

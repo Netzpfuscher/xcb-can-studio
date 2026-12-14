@@ -785,6 +785,9 @@
                 <span id="ddtStatusBadge" class="badge badge-info">Offline</span>
                 <button id="ddtStart" class="btn btn-green btn-sm" title="Start the ECU diagnostic session and begin reading the displayed parameters">Start / Connect</button>
                 <button id="ddtStop" class="btn btn-sm" disabled title="Stop the DDT4all diagnostic session and tester-present keepalive">Stop Session</button>
+                <button id="ddtBackup" class="btn btn-sm" disabled title="Read all supported read-only requests and save a Pyren-compatible ECU dump. Requires an active session.">Backup ECU</button>
+                <span id="ddtBackupStatus" class="badge badge-info" style="display:none;"></span>
+                <span id="ddtBackupLinks" style="display:flex;gap:4px;flex-wrap:wrap;"></span>
               </div>
             </div>
 

@@ -121,6 +121,7 @@ Real CAN work can change vehicle state. Only transmit when you understand the co
 4. Select an ECU and a **Layout Screen**, then click **Start / Connect**.
 5. Open the **Layout** view. Values refresh automatically. Editable fields can be changed and written; read-only fields show live values.
 6. Use **Refresh Now** for a manual read. Leave **LOG VALUES AS MARKER** off unless you want every refresh written into the active recording as a JSON marker.
+7. With the session active, click **Backup ECU** to read all unique read-only requests for that ECU. The backup is saved under `workspace/ecu-backups/` as JSON plus a Pyren-compatible text dump; download links appear in the session bar.
 
 If an ECU is not found, check that the bus is streaming and that Classic CAN/CAN-FD settings match the vehicle. The full DDT4all workflow is described in [`DDT4ALL.md`](DDT4ALL.md).
 
@@ -145,6 +146,7 @@ The calculation uses the complete loaded trace, not only the currently visible c
 
 - By default, logs, recordings, markers, and workspace DBCs are stored in `xcb-can-studio/workspace/`.
 - Set `XCB_WORKSPACE_DIR` to use a different folder.
+- ECU backups are saved to `workspace/ecu-backups/` as JSON plus a Pyren-compatible `request:response` text dump.
 - Chart/gauge/battery layouts are saved as named layouts in `xcb-layouts.json`.
 - `ecu_def/ecu.zip` is read in place and is not extracted.
 - The server listens only on `127.0.0.1`.
@@ -170,7 +172,7 @@ The calculation uses the complete loaded trace, not only the currently visible c
 - **DBC Editor & Discovery** with E2E CRC/alive-counter detection, a 64-byte bit matrix, signal testing, DBC editing, and export.
 - **96-cell HV battery map** synchronized with playback or live traffic, with a pack-current selector (default `HV_Current_Cand`) and an average cell-resistance calculator using only high-current intervals.
 - **Live recording and replay**: binary **Vector BLF** (`.blf`) recording by default, plus `.candump`/`.asc`, user markers embedded in the recording, and replay onto a physical adapter.
-- **DDT4all diagnostics**: browse the supplied `ecu_def/ecu.zip`, scan for ECUs using **pyren-style weighted version matching** against DDT4all `autoidents` (including `?` wildcards and project filtering), render original layouts, read/write parameters, use a raw request explorer, and optionally write every displayed layout value to the active BLF/candump/ASC recording as a **machine-readable JSON marker** after each refresh. Layout marker logging defaults off on every page load; chart labels are shortened while the recording keeps the full JSON. Starting a DDT4all session automatically switches the Chart & Gauges view to the live CAN stream.
+- **DDT4all diagnostics**: browse the supplied `ecu_def/ecu.zip`, scan for ECUs using **pyren-style weighted version matching** against DDT4all `autoidents` (including `?` wildcards and project filtering), render original layouts, read/write parameters, use a raw request explorer, **back up every read-only request of an ECU** in Pyren dump format, and optionally write every displayed layout value to the active BLF/candump/ASC recording as a **machine-readable JSON marker** after each refresh. Layout marker logging defaults off on every page load; chart labels are shortened while the recording keeps the full JSON. Starting a DDT4all session automatically switches the Chart & Gauges view to the live CAN stream.
 - **Virtual ECUs** for testing without hardware: BCM, ESC/ABS, BMS, front camera, audio amplifier, HVAC, and a standard OBD-II ECM.
 - **Versioned XCB DBC and analysis**: [`megane-etech-xcb.dbc`](workspace/megane-etech-xcb.dbc) and [`DOCUMENTATION.md`](DOCUMENTATION.md).
 
@@ -425,7 +427,7 @@ xcb-can-studio/
 npm test
 ```
 
-Current suite: **64 tests passing**, covering the bit-timing calculator, ZIP reader, DDT4all codec/catalog/service/API, identification matching, BLF read/write and recorder support, SLCAN feedback handling, and the virtual ECUs.
+Current suite: **67 tests passing**, covering the bit-timing calculator, ZIP reader, DDT4all codec/catalog/service/API, identification matching, BLF read/write and recorder support, SLCAN feedback handling, and the virtual ECUs.
 
 ---
 

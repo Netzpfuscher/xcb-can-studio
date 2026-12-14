@@ -28,6 +28,7 @@ const DEFAULT_WORKSPACE_DIR = fs.existsSync(PROJECT_WORKSPACE_DIR)
 const WORKSPACE_DIR = process.env.XCB_WORKSPACE_DIR
   ? path.resolve(process.env.XCB_WORKSPACE_DIR)
   : DEFAULT_WORKSPACE_DIR;
+const BACKUP_DIR = path.join(WORKSPACE_DIR, "ecu-backups");
 try {
   fs.mkdirSync(WORKSPACE_DIR, { recursive: true });
 } catch {}
@@ -128,12 +129,12 @@ function attachAdapterEvents(adapter) {
   });
 }
 
-function readJsonBody(req) {
+function readJsonBody(req, maxBytes = 1024 * 1024) {
   return new Promise((resolve, reject) => {
     let body = "";
     req.on("data", (chunk) => {
       body += chunk;
-      if (body.length > 1024 * 1024) {
+      if (body.length > maxBytes) {
         reject(new Error("Request body too large"));
         req.destroy();
       }
@@ -734,6 +735,64 @@ function createServer() {
                 limit: reqUrl.searchParams.get("limit") || 100,
               })
             );
+          }
+
+          if (req.method === "GET" && pathname === "/api/ddt4all/backup-plan") {
+            return sendJsonMaybeGzip(
+              req,
+              res,
+              200,
+              catalog.getBackupPlan(reqUrl.searchParams.get("href"))
+            );
+          }
+
+          if (req.method === "GET" && pathname === "/api/ddt4all/backup-file") {
+            const name = reqUrl.searchParams.get("name") || "";
+            const base = path.basename(name);
+            const ext = path.extname(base).toLowerCase();
+            if (!base || base !== name || !["json", "txt"].includes(ext.slice(1))) {
+              return sendJson(res, 400, { error: "Invalid backup file name" });
+            }
+            const fullPath = path.join(BACKUP_DIR, base);
+            if (!fs.existsSync(fullPath) || !fs.statSync(fullPath).isFile()) {
+              return sendJson(res, 404, { error: "Backup file not found" });
+            }
+            res.writeHead(200, {
+              "Content-Type": ext === ".json" ? "application/json; charset=utf-8" : "text/plain; charset=utf-8",
+              "Content-Disposition": `attachment; filename="${base.replace(/[^a-zA-Z0-9._-]/g, "_")}"`,
+            });
+            fs.createReadStream(fullPath).pipe(res);
+            return;
+          }
+
+          if (req.method === "POST" && pathname === "/api/ddt4all/backup-save") {
+            const body = await readJsonBody(req, 32 * 1024 * 1024);
+            const base = path.basename(String(body.baseName || ""))
+              .replace(/[^a-zA-Z0-9._-]/g, "_")
+              .replace(/\.(json|txt)$/i, "");
+            if (!base) return sendJson(res, 400, { error: "A backup file name is required" });
+            fs.mkdirSync(BACKUP_DIR, { recursive: true });
+            const files = [];
+            for (const [kind, content] of [
+              ["json", body.json],
+              ["pyren", body.pyren],
+            ]) {
+              if (typeof content !== "string" || !content) continue;
+              const fileName = `${base}.${kind === "json" ? "json" : "txt"}`;
+              const fullPath = path.join(BACKUP_DIR, fileName);
+              fs.writeFileSync(fullPath, content, "utf8");
+              files.push({
+                kind,
+                name: fileName,
+                size: fs.statSync(fullPath).size,
+                url: `/api/ddt4all/backup-file?name=${encodeURIComponent(fileName)}`,
+              });
+            }
+            return sendJsonMaybeGzip(req, res, 200, {
+              ok: files.length > 0,
+              folder: BACKUP_DIR,
+              files,
+            });
           }
 
           if (req.method === "GET" && pathname === "/api/ddt4all/request") {

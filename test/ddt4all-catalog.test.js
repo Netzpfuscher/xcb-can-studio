@@ -124,3 +124,22 @@ test("handles ECUs with an empty layout via the request explorer", () => {
 test("reports a clear error for an unknown ECU href", () => {
   assert.throws(() => catalog.getEcu("../../etc/passwd"), /Unknown ECU definition/);
 });
+
+test("builds a pyren-style read-only ECU backup plan", () => {
+  const href = "A_IVI2_Audio_Amplifier_v1.1_20231031T153543.json";
+  const plan = catalog.getBackupPlan(href);
+  assert.equal(plan.href, href);
+  assert.ok(plan.totalRequests > plan.uniqueReadRequests);
+  assert.ok(plan.uniqueReadRequests > 5);
+  assert.ok(plan.requests.length === plan.uniqueReadRequests);
+  const seen = new Set();
+  for (const request of plan.requests) {
+    assert.match(request.sentbytes, /^[0-9A-F]+$/);
+    assert.ok(["12", "17", "19", "1A", "21", "22", "23"].includes(request.service));
+    if (request.service === "19") assert.ok(request.sentbytes.startsWith("1902"));
+    assert.ok(!seen.has(request.sentbytes), "backup plan must deduplicate request bytes");
+    seen.add(request.sentbytes);
+    assert.ok(request.name);
+    assert.ok(Array.isArray(request.aliases) && request.aliases.includes(request.name));
+  }
+});

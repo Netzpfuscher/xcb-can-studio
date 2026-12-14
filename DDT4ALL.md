@@ -16,7 +16,7 @@ The DDT4all tool is split into three screen-efficient subviews:
 | **Layout** | Category/screen selection, refresh controls, zoom controls and the full-height DDT4all layout canvas. |
 | **Request Explorer** | Full-width request list plus decoded response/write panel for the selected ECU. |
 
-The **session status, Start / Connect and Stop Session** controls stay visible in the subview bar across all three views.
+The **session status, Start / Connect, Stop Session and Backup ECU** controls stay visible in the subview bar across all three views.
 
 - **Car/project selection** from the DDT4all `db.json` metadata and `lib/ddt4all/projects.json` names (e.g. `[XCB] - Renault Megane E-Tech (EV)`).
 - **ECU selection** filtered to CAN ECUs for that car (KWP2000 / ISO8 / DoIP ECUs are listed only if they claim CAN; only CAN is executable by this view).
@@ -28,6 +28,7 @@ The **session status, Start / Connect and Stop Session** controls stay visible i
   - buttons (including `::BTN:` image buttons) with their `Send`/`Message`/`Delay` definitions
   - layout categories and screen selection
 - **Live values** polled over the active adapter (Classic CAN or CAN-FD).
+- **Backup ECU**: with an active diagnostic session, click **Backup ECU** to read all unique read-only requests from the selected ECU definition. The selection mirrors Pyren's `saveDump` filter: services `12`, `17`, `1A`, `21`, `22`, `23` plus `1902`; write requests are never sent. The run can be cancelled between batches. Results are saved in `workspace/ecu-backups/` as a detailed `.json` backup and a Pyren-compatible `request:response` `.txt` dump. Negative UDS responses with a raw PDU are kept in both; timeouts and transport errors without a response are recorded only in JSON. This is an ECU data snapshot, not a firmware flash or restore tool.
 - **Layout value marker logging**: **Log values as marker** is off by default and is intentionally not persisted across page reloads. Enable it in the Layout toolbar to write all currently displayed value names and values to the active candump/ASC recording after every successful refresh. The marker label is machine-readable JSON prefixed with `DDT4ALL_JSON `; it includes the ECU address/name, layout screen, protocol and per-value `name`, `dataName`, `request`, `status`, `value`, `unit`, `rawHex` and `matchedList`. Markers are written to the active BLF, candump or ASC recording. The chart renders these markers as a short `DDT4ALL <screen> (<n> values)` label while the full JSON remains in the recording.
 - **Writes/buttons** build the DDT4all `sentbytes` stream with the user's input values, send it, and decode the response.
 - **Diagnostic session handling**:
@@ -75,7 +76,8 @@ If **CAN-FD** is selected but the adapter was started without a CAN-FD data bitr
    ```
 8. For write screens, edit the inputs and click the layout's **Send** button. Non-read-only services ask for confirmation.
 9. Open **Request Explorer** for raw request access; **Change ECU** returns to Connection & ECU Scan.
-10. **Stop Session** stops polling and the server-side tester-present keepalive.
+10. Click **Backup ECU** in the session bar to read all unique read-only requests for the selected ECU. Confirm the request count; the same button cancels a running backup. Completed runs save JSON and Pyren-style `.txt` dumps under `workspace/ecu-backups/`, with download links in the toolbar.
+11. **Stop Session** stops polling and the server-side tester-present keepalive.
 
 > The virtual adapter emulates DDT4all requests and identification DIDs, so it can be used to explore the database, layouts and version scan without hardware. Real ECUs should still be used for validation of live values/writes.
 
@@ -140,7 +142,10 @@ public/ddt4all.js  ◄── JSON APIs ──────────┘
 | `GET /api/ddt4all/request?href=...&name=...` | One request with its input/receive data definitions. |
 | `GET /api/ddt4all/graphic?name=multimedia/foo` | GIF/PNG/JPEG from `graphics/` in `ecu.zip`. |
 | `POST /api/ddt4all/session` | `{ action:"start"\|"stop", href, protocol:"can"\|"canfd" }`. |
-| `POST /api/ddt4all/read` | `{ href, requests:[...], protocol }` — sends each request and decodes the response. |
+| `GET /api/ddt4all/backup-plan?href=...` | Unique read-only request list for the ECU, filtered like Pyren's `saveDump`. |
+| `POST /api/ddt4all/read` | `{ href, requests:[...], protocol, timeoutMs? }` — sends each request and decodes the response. Backup uses a short per-request timeout. |
+| `POST /api/ddt4all/backup-save` | `{ baseName, json, pyren }` — writes the JSON backup and Pyren text dump under `workspace/ecu-backups/`. |
+| `GET /api/ddt4all/backup-file?name=...` | Download a saved `.json` or `.txt` ECU backup. |
 | `POST /api/ddt4all/execute` | `{ href, requests:[{name,values,delayMs}], protocol }` — applies write values, sends, decodes. |
 
 All responses are JSON (gzip-compressed when the client supports it) except the graphic endpoint.
@@ -212,6 +217,7 @@ The DDT4all virtual ECUs are generated from the definitions in the installed `ec
 - DDT4all's `shiftbytescount` special handling for some DTC screens is not reproduced; normal request/response layouts are.
 - A DDT4all layout with no screens falls back to the Request Explorer rather than an empty canvas.
 - `ecu.zip` is read in place; no files are extracted to disk.
+- **Backup ECU** is a diagnostic read-only data dump. It does not read or restore ECU firmware/flash memory, and the saved Pyren `.txt` is a response cache, not a flashing image.
 - ECU version matching depends on the definition's `autoidents`. Definitions with no `autoidents` can only be shown as **Unverified** after an address response; the scan cannot prove that they fit. Matching follows pyren's `ecuSearch` weighting, so an ECU with a known supplier/soft/version pattern will normally get a closest candidate rather than a `No match` result.
 - KWP2000/ISO8/DoIP ECUs are outside this UI's executable path and are not version-matched here.
 - The scan shows every exact `autoidents` match at an address; when there is no exact match it shows the closest non-exact candidate. Multiple exact rows are expected when several definition files declare the same or cumulative software versions. For example, the three `FrontCamera_SUV_SW7p2` files contain the same autoidents, and the later audio/RBMS/ESC files repeat earlier versions in their lists. DDT4all itself stops at its first exact match, which hides the ambiguity rather than resolving it. A `~Approx` result is a ranked suggestion, not proof that the definition fits the ECU.
@@ -225,4 +231,4 @@ cd xcb-can-studio
 npm test
 ```
 
-The suite covers the ZIP reader, the Python-compatible bit-field codec, catalog/layout indexing, ECU scan-target generation, Classic CAN + CAN-FD reads/probes, the DDT4all virtual ECU set (including write/read reflection and the standard OBD-II ECM), 29-bit addressing, NRC errors, session keepalive and the HTTP API.
+The suite covers the ZIP reader, the Python-compatible bit-field codec, catalog/layout indexing, read-only ECU backup plans and backup file saving/downloads, ECU scan-target generation, Classic CAN + CAN-FD reads/probes, the DDT4all virtual ECU set (including write/read reflection and the standard OBD-II ECM), 29-bit addressing, NRC errors, session keepalive and the HTTP API.

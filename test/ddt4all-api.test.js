@@ -2,6 +2,8 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 
 const { createServer, ddt4all } = require("../server");
 
@@ -27,6 +29,44 @@ async function getJson(path) {
   const body = await res.json();
   return { res, body };
 }
+
+test("serves a read-only ECU backup plan", async () => {
+  const href = "A_IVI2_Audio_Amplifier_v1.1_20231031T153543.json";
+  const { res, body } = await getJson(`/api/ddt4all/backup-plan?href=${encodeURIComponent(href)}`);
+  assert.equal(res.status, 200);
+  assert.equal(body.href, href);
+  assert.ok(body.uniqueReadRequests > 5);
+  assert.ok(body.requests.every((request) => /^[0-9A-F]+$/.test(request.sentbytes)));
+});
+
+test("saves and serves JSON and Pyren ECU backup files", async () => {
+  const baseName = `unit-test-${Date.now()}`;
+  const json = JSON.stringify({ schema: "xcb.ecu-backup", requests: [] });
+  const pyren = "22F1A0:62F1A05B\n";
+  const save = await fetch(`${base}/api/ddt4all/backup-save`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ baseName, json, pyren }),
+  });
+  assert.equal(save.status, 200);
+  const saved = await save.json();
+  assert.equal(saved.files.length, 2);
+  try {
+    const byName = new Map(saved.files.map((file) => [file.name, file]));
+    for (const [name, expected] of [[`${baseName}.json`, json], [`${baseName}.txt`, pyren]]) {
+      const file = byName.get(name);
+      assert.ok(file, `missing ${name}`);
+      const res = await fetch(`${base}${file.url}`);
+      assert.equal(res.status, 200);
+      assert.equal(await res.text(), expected);
+    }
+  } finally {
+    for (const file of saved.files || []) {
+      try { fs.unlinkSync(path.join(saved.folder, file.name)); } catch {}
+    }
+    try { fs.rmdirSync(saved.folder); } catch {}
+  }
+});
 
 test("serves the DDT4all status endpoint", async () => {
   const { res, body } = await getJson("/api/ddt4all/status");
