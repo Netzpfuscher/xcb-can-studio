@@ -15,7 +15,7 @@ No `npm install` is required: the server uses only Node.js built-in modules, and
 - **CAN and CAN-FD** bit timing, ISO-TP, UDS, and SAE J1979 OBD support.
 - **Chart & Gauges** with playback, timebase control, multi-signal charts, radial gauges, and saved layouts.
 - **DBC Editor & Discovery** with E2E CRC/alive-counter detection, a 64-byte bit matrix, signal testing, DBC editing, and export.
-- **96-cell HV battery map** synchronized with playback or live traffic.
+- **96-cell HV battery map** synchronized with playback or live traffic, with a pack-current selector (default `HV_Current_Cand`) and an average cell-resistance calculator using only high-current intervals.
 - **Live recording and replay**: `.candump`/`.asc` recording, user markers, and replay onto a physical adapter.
 - **DDT4all diagnostics**: browse the supplied `ecu_def/ecu.zip`, scan for ECUs with exact/approximate **version matching** against DDT4all `autoidents`, render original layouts, read/write parameters, use a raw request explorer, and optionally write every displayed layout value to the active candump/ASC recording as a **machine-readable JSON marker** after each refresh. Layout marker logging defaults off on every page load; chart labels are shortened while the recording keeps the full JSON. Starting a DDT4all session automatically switches the Chart & Gauges view to the live CAN stream.
 - **Virtual ECUs** for testing without hardware: BCM, ESC/ABS, BMS, front camera, audio amplifier, HVAC, and a standard OBD-II ECM.
@@ -121,7 +121,7 @@ workspace/megane-etech-xcb.dbc
 
 ### 5. Tools
 
-- **Battery Cell Map** — 96 HV cell voltages from `0x5A1`–`0x5F7` plus `0x5E0`.
+- **Battery Cell Map** — 96 HV cell voltages from `0x5A1`–`0x5F7` plus `0x5E0`; pack current defaults to `HV_Current_Cand`, and **Calculate Cell Resistance** reports the average ΔV/ΔI resistance in mΩ using samples above the configured current threshold.
 - **CAN Log Replay** — transmit a saved log through a connected physical adapter, with speed and loop control.
 - **DDT4all Diagnostics** — see below.
 - **Keyboard Shortcuts** — bind keys to record, play/pause, and up to ten marker messages. Enabling shortcut mode displays a live cheat-sheet overlay with the current bindings and marker messages.

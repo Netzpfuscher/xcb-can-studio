@@ -70,6 +70,8 @@ const state = {
     sourceMode: "dbc_pattern",
     cellCount: 96,
     dbcPattern: "Cell_",
+    packCurrentSignal: "HV_Current_Cand",
+    resistanceMinCurrent: 10,
     seqStartId: 0x5f7,
     seqPerFrame: 5,
     seqBits: 12,
@@ -285,6 +287,10 @@ const el = {
   batSeqBits: document.getElementById("batSeqBits"),
   batSeqScale: document.getElementById("batSeqScale"),
   batSeqOffset: document.getElementById("batSeqOffset"),
+  batPackCurrentSignal: document.getElementById("batPackCurrentSignal"),
+  batResistanceMinCurrent: document.getElementById("batResistanceMinCurrent"),
+  btnCalcCellResistance: document.getElementById("btnCalcCellResistance"),
+  cellResistanceResult: document.getElementById("cellResistanceResult"),
   btnApplyBatConfig: document.getElementById("btnApplyBatConfig"),
 
   repTraceSelect: document.getElementById("repTraceSelect"),
@@ -408,6 +414,7 @@ function applyTraceText(text, name, fileInfo = null) {
   el.liveBadgePill.style.display = "none";
 
   state.trace = parseTrace(text);
+  resetCellResistanceResult();
   state.traceName = name;
   state.traceFileMeta = fileInfo || { name, size: text.length, mtime: "" };
   state.profiles.clear();
@@ -2034,6 +2041,8 @@ function readBatteryConfigFromUI() {
     sourceMode: el.batSourceMode.value || "dbc_pattern",
     cellCount: Math.max(1, Math.min(256, Number(el.batCellCount.value) || 96)),
     dbcPattern: el.batDbcPattern.value || "Cell_",
+    packCurrentSignal: (el.batPackCurrentSignal.value || "HV_Current_Cand").trim(),
+    resistanceMinCurrent: Math.max(0, Number(el.batResistanceMinCurrent.value) || 10),
     seqStartId: Number.isFinite(seqStartId) ? seqStartId : 0x5f7,
     seqPerFrame: Math.max(1, Math.min(32, Number(el.batSeqPerFrame.value) || 5)),
     seqBits: Math.max(8, Math.min(16, Number(el.batSeqBits.value) || 12)),
@@ -2048,11 +2057,201 @@ function applyBatteryConfigToUI(cfg) {
   el.batSourceMode.value = state.batteryConfig.sourceMode;
   el.batCellCount.value = String(state.batteryConfig.cellCount);
   el.batDbcPattern.value = state.batteryConfig.dbcPattern;
+  el.batPackCurrentSignal.value = state.batteryConfig.packCurrentSignal || "HV_Current_Cand";
+  el.batResistanceMinCurrent.value = String(state.batteryConfig.resistanceMinCurrent ?? 10);
   el.batSeqStartId.value = `0x${state.batteryConfig.seqStartId.toString(16).toUpperCase()}`;
   el.batSeqPerFrame.value = String(state.batteryConfig.seqPerFrame);
   el.batSeqBits.value = String(state.batteryConfig.seqBits);
   el.batSeqScale.value = String(state.batteryConfig.seqScale);
   el.batSeqOffset.value = String(state.batteryConfig.seqOffset);
+  resetCellResistanceResult();
+}
+
+function resetCellResistanceResult() {
+  if (el.cellResistanceResult) el.cellResistanceResult.textContent = "Cell resistance: -- mΩ";
+}
+
+function findDbcSignalByName(name) {
+  const wanted = String(name || "").trim().toLowerCase();
+  if (!wanted || !state.dbc) return null;
+  for (const [canId, msg] of state.dbc) {
+    for (const sig of msg.signals) {
+      if (sig.name.toLowerCase() === wanted) return { canId, sig };
+    }
+  }
+  return null;
+}
+
+function buildCellVoltageSeries(cfg) {
+  const targetCount = Math.max(1, Math.min(256, Number(cfg.cellCount) || 96));
+  const cells = [];
+  const getCell = (idx, label, cid) => {
+    if (!cells[idx]) cells[idx] = { idx: idx + 1, label: label || `Cell ${idx + 1}`, cid, points: [] };
+    return cells[idx];
+  };
+  const pushPoint = (cell, t, v) => {
+    if (Number.isFinite(v)) cell.points.push({ t, v });
+  };
+
+  if (cfg.sourceMode === "dbc_pattern" && state.dbc.size > 0) {
+    let rx = null;
+    try {
+      rx = new RegExp(cfg.dbcPattern, "i");
+    } catch {
+      rx = null;
+    }
+    const matched = [];
+    for (const [canId, msg] of state.dbc) {
+      for (const sig of msg.signals) {
+        const hit = rx ? rx.test(sig.name) : sig.name.toLowerCase().includes(String(cfg.dbcPattern || "").toLowerCase());
+        if (!hit) continue;
+        const numM = /(\d+)/.exec(sig.name);
+        matched.push({ canId, sig, num: numM ? Number(numM[1]) : 9999 });
+      }
+    }
+    matched.sort((a, b) => a.num - b.num || a.sig.name.localeCompare(b.sig.name));
+    for (const item of matched.slice(0, targetCount)) {
+      const cell = getCell(cells.length, item.sig.name, item.canId);
+      for (const fr of state.trace.byId.get(item.canId) || []) {
+        const { phys } = extractSignal(fr.data, item.sig);
+        pushPoint(cell, fr.t, phys);
+      }
+    }
+  } else if (cfg.sourceMode === "sequential") {
+    const numFrames = Math.ceil(targetCount / cfg.seqPerFrame);
+    for (let fIdx = 0; fIdx < numFrames; fIdx++) {
+      const cid = cfg.seqStartId + fIdx;
+      for (const fr of state.trace.byId.get(cid) || []) {
+        for (let c = 0; c < cfg.seqPerFrame; c++) {
+          const cellIndex = fIdx * cfg.seqPerFrame + c;
+          if (cellIndex >= targetCount) break;
+          const bitOffset = c * cfg.seqBits;
+          const byteIdx = Math.floor(bitOffset / 8);
+          const bitInByte = 7 - (bitOffset % 8);
+          const startBit = byteIdx * 8 + bitInByte;
+          if (byteIdx >= fr.data.length) break;
+          const { phys } = extractSignal(fr.data, {
+            start: startBit,
+            length: cfg.seqBits,
+            endian: "big",
+            signed: false,
+            scale: cfg.seqScale,
+            offset: cfg.seqOffset,
+          });
+          pushPoint(getCell(cellIndex, `Cell ${cellIndex + 1}`, cid), fr.t, phys);
+        }
+      }
+    }
+  } else {
+    for (const cid of CELL_FRAME_IDS) {
+      const baseIndex = cells.length;
+      const count = cid === 0x5e0 ? 1 : 5;
+      for (const fr of state.trace.byId.get(cid) || []) {
+        const hex = Array.from(fr.data).map((b) => b.toString(16).padStart(2, "0")).join("");
+        for (let i = 0; i < count; i++) {
+          const cellIndex = baseIndex + i;
+          if (cellIndex >= targetCount) break;
+          const sub = hex.slice(i * 3, i * 3 + 3);
+          if (sub.length !== 3) continue;
+          const v = Math.round((parseInt(sub, 16) * 0.001 + 2.0) * 1000) / 1000;
+          pushPoint(getCell(cellIndex, `Cell ${cellIndex + 1}`, cid), fr.t, v);
+        }
+      }
+    }
+  }
+  // Pad by array index because getCell can fill gaps in sequential mode.
+  return cells.filter(Boolean).slice(0, targetCount);
+}
+
+async function calculateCellResistance() {
+  if (!el.btnCalcCellResistance) return;
+  const button = el.btnCalcCellResistance;
+  if (!state.trace) {
+    if (el.cellResistanceResult) el.cellResistanceResult.textContent = "Cell resistance: no trace loaded";
+    return;
+  }
+  button.disabled = true;
+  const oldLabel = button.textContent;
+  button.textContent = "Calculating...";
+  if (el.cellResistanceResult) el.cellResistanceResult.textContent = "Cell resistance: calculating...";
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  try {
+    readBatteryConfigFromUI();
+    const cfg = state.batteryConfig;
+    const currentSignal = findDbcSignalByName(cfg.packCurrentSignal);
+    if (!currentSignal) throw new Error(`Pack current signal not found: ${cfg.packCurrentSignal || "(empty)"}`);
+    const currentFrames = state.trace.byId.get(currentSignal.canId) || [];
+    if (!currentFrames.length) throw new Error(`No frames for pack current signal ${cfg.packCurrentSignal}`);
+    const currentTimes = [];
+    const currentValues = [];
+    for (const fr of currentFrames) {
+      const { phys } = extractSignal(fr.data, currentSignal.sig);
+      if (!Number.isFinite(phys)) continue;
+      currentTimes.push(fr.t);
+      currentValues.push(phys);
+    }
+    if (!currentTimes.length) throw new Error("Pack current signal has no numeric samples");
+    const currentAt = (t) => {
+      let lo = 0;
+      let hi = currentTimes.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (currentTimes[mid] <= t) lo = mid + 1;
+        else hi = mid;
+      }
+      const idx = lo - 1;
+      if (idx < 0 || t - currentTimes[idx] > 2.5) return null;
+      return currentValues[idx];
+    };
+
+    const cells = buildCellVoltageSeries(cfg);
+    const minCurrent = Math.max(0, Number(cfg.resistanceMinCurrent) || 10);
+    const minDelta = Math.max(2, minCurrent * 0.2);
+    const maxGap = 8;
+    let totalResistance = 0;
+    let intervals = 0;
+    let usedCells = 0;
+    let minR = Infinity;
+    let maxR = 0;
+
+    for (const cell of cells) {
+      let cellSum = 0;
+      let cellCount = 0;
+      for (let i = 1; i < cell.points.length; i++) {
+        const a = cell.points[i - 1];
+        const b = cell.points[i];
+        if (b.t - a.t > maxGap) continue;
+        const i1 = currentAt(a.t);
+        const i2 = currentAt(b.t);
+        if (i1 === null || i2 === null) continue;
+        if (Math.abs(i1) < minCurrent || Math.abs(i2) < minCurrent) continue;
+        const di = i2 - i1;
+        if (Math.abs(di) < minDelta) continue;
+        const r = Math.abs((b.v - a.v) / di);
+        if (!Number.isFinite(r) || r <= 0.0001 || r >= 0.1) continue;
+        cellSum += r;
+        cellCount++;
+        totalResistance += r;
+        intervals++;
+        minR = Math.min(minR, r);
+        maxR = Math.max(maxR, r);
+      }
+      if (cellCount > 0) usedCells++;
+    }
+
+    if (intervals === 0) throw new Error(`No cell/current pairs met |I|≥${minCurrent} A and ΔI≥${minDelta.toFixed(1)} A`);
+    const average = totalResistance / intervals;
+    el.cellResistanceResult.textContent =
+      `Cell resistance: ${(average * 1000).toFixed(2)} mΩ average · ${usedCells}/${cells.length} cells · ${intervals} intervals · |I|≥${minCurrent} A`;
+    el.cellResistanceResult.title =
+      `Average of ${intervals} valid ΔV/ΔI intervals. Per-interval range ${(minR * 1000).toFixed(2)}–${(maxR * 1000).toFixed(2)} mΩ; min ΔI ${minDelta.toFixed(1)} A; max sample gap ${maxGap} s.`;
+  } catch (err) {
+    if (el.cellResistanceResult) el.cellResistanceResult.textContent = `Cell resistance: error — ${err.message}`;
+    console.error("Cell resistance calculation failed", err);
+  } finally {
+    button.disabled = false;
+    button.textContent = oldLabel;
+  }
 }
 
 function renderBatteryMap() {
@@ -2610,8 +2809,11 @@ function bindEvents() {
 
   el.btnApplyBatConfig.addEventListener("click", () => {
     readBatteryConfigFromUI();
+    resetCellResistanceResult();
     renderBatteryMap();
   });
+
+  el.btnCalcCellResistance.addEventListener("click", calculateCellResistance);
 
   el.btnRepStart.addEventListener("click", async () => {
     try {
