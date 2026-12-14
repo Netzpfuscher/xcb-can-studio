@@ -74,6 +74,7 @@ const state = {
     dbcPattern: "Cell_",
     packCurrentSignal: "HV_Current_Cand",
     resistanceMinCurrent: 10,
+    resistanceMinDelta: 2,
     seqStartId: 0x5f7,
     seqPerFrame: 5,
     seqBits: 12,
@@ -291,6 +292,7 @@ const el = {
   batSeqOffset: document.getElementById("batSeqOffset"),
   batPackCurrentSignal: document.getElementById("batPackCurrentSignal"),
   batResistanceMinCurrent: document.getElementById("batResistanceMinCurrent"),
+  batResistanceMinDelta: document.getElementById("batResistanceMinDelta"),
   btnCalcCellResistance: document.getElementById("btnCalcCellResistance"),
   cellResistanceResult: document.getElementById("cellResistanceResult"),
   btnApplyBatConfig: document.getElementById("btnApplyBatConfig"),
@@ -2044,7 +2046,8 @@ function readBatteryConfigFromUI() {
     cellCount: Math.max(1, Math.min(256, Number(el.batCellCount.value) || 96)),
     dbcPattern: el.batDbcPattern.value || "Cell_",
     packCurrentSignal: (el.batPackCurrentSignal.value || "HV_Current_Cand").trim(),
-    resistanceMinCurrent: Math.max(0, Number(el.batResistanceMinCurrent.value) || 10),
+    resistanceMinCurrent: Number.isFinite(Number(el.batResistanceMinCurrent.value)) ? Math.max(0, Number(el.batResistanceMinCurrent.value)) : 10,
+    resistanceMinDelta: Number.isFinite(Number(el.batResistanceMinDelta.value)) ? Math.max(0.1, Number(el.batResistanceMinDelta.value)) : 2,
     seqStartId: Number.isFinite(seqStartId) ? seqStartId : 0x5f7,
     seqPerFrame: Math.max(1, Math.min(32, Number(el.batSeqPerFrame.value) || 5)),
     seqBits: Math.max(8, Math.min(16, Number(el.batSeqBits.value) || 12)),
@@ -2061,6 +2064,7 @@ function applyBatteryConfigToUI(cfg) {
   el.batDbcPattern.value = state.batteryConfig.dbcPattern;
   el.batPackCurrentSignal.value = state.batteryConfig.packCurrentSignal || "HV_Current_Cand";
   el.batResistanceMinCurrent.value = String(state.batteryConfig.resistanceMinCurrent ?? 10);
+  el.batResistanceMinDelta.value = String(state.batteryConfig.resistanceMinDelta ?? 2);
   el.batSeqStartId.value = `0x${state.batteryConfig.seqStartId.toString(16).toUpperCase()}`;
   el.batSeqPerFrame.value = String(state.batteryConfig.seqPerFrame);
   el.batSeqBits.value = String(state.batteryConfig.seqBits);
@@ -2212,8 +2216,8 @@ async function calculateCellResistance() {
     };
 
     const cells = buildCellVoltageSeries(cfg);
-    const minCurrent = Math.max(0, Number(cfg.resistanceMinCurrent) || 10);
-    const minDelta = Math.max(2, minCurrent * 0.2);
+    const minCurrent = Number.isFinite(Number(cfg.resistanceMinCurrent)) ? Math.max(0, Number(cfg.resistanceMinCurrent)) : 10;
+    const minDelta = Number.isFinite(Number(cfg.resistanceMinDelta)) ? Math.max(0.1, Number(cfg.resistanceMinDelta)) : 2;
     const maxGap = 8;
     let totalResistance = 0;
     let intervals = 0;
@@ -2254,9 +2258,9 @@ async function calculateCellResistance() {
     state.cellResistanceCalculated = true;
     renderBatteryMap();
     el.cellResistanceResult.textContent =
-      `Cell resistance: ${(average * 1000).toFixed(2)} mΩ average · ${usedCells}/${cells.length} cells · ${intervals} intervals · |I|≥${minCurrent} A`;
+      `Cell resistance: ${(average * 1000).toFixed(2)} mΩ average · ${usedCells}/${cells.length} cells · ${intervals} intervals · |I|≥${minCurrent} A · ΔI≥${minDelta} A`;
     el.cellResistanceResult.title =
-      `Average of ${intervals} valid ΔV/ΔI intervals. Per-interval range ${(minR * 1000).toFixed(2)}–${(maxR * 1000).toFixed(2)} mΩ; min ΔI ${minDelta.toFixed(1)} A; max sample gap ${maxGap} s.`;
+      `Average of ${intervals} valid ΔV/ΔI intervals. Per-interval range ${(minR * 1000).toFixed(2)}–${(maxR * 1000).toFixed(2)} mΩ; |I|≥${minCurrent} A; min ΔI ${minDelta.toFixed(1)} A; max sample gap ${maxGap} s.`;
   } catch (err) {
     if (el.cellResistanceResult) el.cellResistanceResult.textContent = `Cell resistance: error — ${err.message}`;
     console.error("Cell resistance calculation failed", err);
