@@ -95,6 +95,7 @@ const state = {
   inFlight: false,
   writeInFlight: false,
   displayBindings: [],
+  // Deliberately not persisted: layout marker logging always starts off.
   logLayoutValues: false,
   layoutMarkerQueue: null,
   layoutMarkerInactiveWarned: false,
@@ -629,7 +630,6 @@ function loadPrefs() {
   if (state.saved.scanTimeout) state.scanTimeout = Number(state.saved.scanTimeout) || 150;
   if (typeof state.saved.scanShowAll === "boolean") state.scanShowAll = state.saved.scanShowAll;
   if (typeof state.saved.scanIdentify === "boolean") state.scanIdentify = state.saved.scanIdentify;
-  if (typeof state.saved.logLayoutValues === "boolean") state.logLayoutValues = state.saved.logLayoutValues;
   if (["connection", "layout", "explorer"].includes(state.saved.ddtView)) state.ddtView = state.saved.ddtView;
   if (el.protocol) el.protocol.value = state.protocol;
   if (el.scanTimeout) el.scanTimeout.value = String(state.scanTimeout);
@@ -1887,7 +1887,6 @@ function bindEvents() {
   });
   el.logLayoutValues?.addEventListener("change", () => {
     state.logLayoutValues = Boolean(el.logLayoutValues.checked);
-    savePrefs({ logLayoutValues: state.logLayoutValues });
     if (state.logLayoutValues) {
       state.layoutMarkerInactiveWarned = false;
       log("info", "Layout values will be written as markers after each successful refresh.");

@@ -951,6 +951,19 @@ function removeGauge(key) {
   renderChartAndGauges();
 }
 
+function chartMarkerLabel(label) {
+  const text = String(label || "");
+  if (!text.startsWith("DDT4ALL_JSON ")) return text;
+  try {
+    const data = JSON.parse(text.slice("DDT4ALL_JSON ".length));
+    const screen = String(data.screen || data.ecu?.name || "ECU").trim();
+    const count = Array.isArray(data.values) ? data.values.length : 0;
+    return `DDT4ALL ${screen} (${count} value${count === 1 ? "" : "s"})`;
+  } catch {
+    return "DDT4ALL values";
+  }
+}
+
 function getActiveWindowDurationSec() {
   if (state.windowSec === "full") return null;
   if (state.windowSec === "custom") return Math.max(0.5, Number(state.customWindowSec) || 15);
@@ -1065,10 +1078,11 @@ function renderChartAndGauges() {
     };
   });
 
+  const sourceMarkers = state.liveHwMode
+    ? state.liveMarkers
+    : state.trace.meta?.markers || [];
   const markers = state.showChartMarkers
-    ? state.liveHwMode
-      ? state.liveMarkers
-      : state.trace.meta?.markers || []
+    ? sourceMarkers.map((marker) => ({ ...marker, label: chartMarkerLabel(marker.label) }))
     : [];
 
   chart.setData({

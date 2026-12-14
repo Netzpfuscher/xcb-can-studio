@@ -28,7 +28,7 @@ The **session status, Start / Connect and Stop Session** controls stay visible i
   - buttons (including `::BTN:` image buttons) with their `Send`/`Message`/`Delay` definitions
   - layout categories and screen selection
 - **Live values** polled over the active adapter (Classic CAN or CAN-FD).
-- **Layout value marker logging**: enable **Log values as marker** in the Layout toolbar to write all currently displayed value names and values to the active candump/ASC recording after every successful refresh. The marker label is machine-readable JSON prefixed with `DDT4ALL_JSON `; it includes the ECU address/name, layout screen, protocol and per-value `name`, `dataName`, `request`, `status`, `value`, `unit`, `rawHex` and `matchedList`.
+- **Layout value marker logging**: **Log values as marker** is off by default and is intentionally not persisted across page reloads. Enable it in the Layout toolbar to write all currently displayed value names and values to the active candump/ASC recording after every successful refresh. The marker label is machine-readable JSON prefixed with `DDT4ALL_JSON `; it includes the ECU address/name, layout screen, protocol and per-value `name`, `dataName`, `request`, `status`, `value`, `unit`, `rawHex` and `matchedList`. The chart renders these markers as a short `DDT4ALL <screen> (<n> values)` label while the full JSON remains in the recording.
 - **Writes/buttons** build the DDT4all `sentbytes` stream with the user's input values, send it, and decode the response.
 - **Diagnostic session handling**:
   - sends the DDT4all `StartDiagnosticSession` request (or `10C0` as DDT4all's default)
