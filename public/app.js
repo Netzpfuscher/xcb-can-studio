@@ -620,10 +620,19 @@ function connectSse() {
     if (!Array.isArray(batch) || batch.length === 0) return;
 
     let hasNewId = false;
+    // Virtual ECUs and some replay paths can emit frames without an explicit
+    // timestamp. Keep the live chart finite/usable by assigning a monotonic
+    // fallback instead of poisoning tEnd/simTime with NaN.
+    let fallbackT = Number.isFinite(state.trace.tEnd) ? state.trace.tEnd : 0;
     for (const raw of batch) {
       const bytes = hexToUint8(raw.dataHex);
+      let frameT = Number(raw.t);
+      if (!Number.isFinite(frameT)) {
+        frameT = fallbackT + 0.001;
+      }
+      fallbackT = frameT;
       const fr = {
-        t: raw.t,
+        t: frameT,
         ch: 1,
         canId: raw.canId,
         dlc: bytes.length,
@@ -2380,6 +2389,13 @@ function bindEvents() {
     renderChartAndGauges();
   });
 
+  window.addEventListener("xcb:ddt4all-session", (event) => {
+    if (!event.detail?.active) return;
+    const wasLive = state.liveHwMode;
+    beginLiveChartBuffer();
+    if (!wasLive) appendAdapterLog("DDT4all session started; live chart buffer is now active.");
+  });
+
   el.btnResetZoom.addEventListener("click", () => {
     resetChartZoom();
   });
@@ -2620,6 +2636,33 @@ function bindEvents() {
     }
   });
 
+  function beginLiveChartBuffer() {
+    if (state.liveHwMode && state.trace?.meta?.format === "Live Hardware Stream") return;
+    state.liveHwMode = true;
+    state.isPlaying = false;
+    state.chartZoom = null;
+    updateChartZoomUi();
+    state.liveMarkers = [];
+    state.trace = {
+      frames: [],
+      byId: new Map(),
+      tStart: 0,
+      tEnd: 0,
+      duration: 0,
+      meta: { format: "Live Hardware Stream", hasFd: false, markers: [] },
+    };
+    state.profiles.clear();
+    state.simTime = 0;
+    if (state.windowSec === "full") {
+      state.windowSec = "10";
+      el.windowSelect.value = "10";
+    }
+    if (state.chartSignals.length === 0 && state.gauges.length === 0 && state.dbc.size > 0) {
+      loadPresetSelections();
+    }
+    refreshAllAfterLoad();
+  }
+
   el.btnStartLive.addEventListener("click", async () => {
     try {
       const cfg = {
@@ -2641,26 +2684,7 @@ function bindEvents() {
         `Nom: ${nom.actualBaud} bps (${nom.actualSamplePct}% SP, BRP=${nom.brp}, Seg1=${nom.seg1}, Seg2=${nom.seg2}, SJW=${nom.sjw})` +
         (dat ? ` | FD Data: ${dat.actualBaud} bps (${dat.actualSamplePct}% SP, BRP=${dat.brp}, Seg1=${dat.seg1}, Seg2=${dat.seg2}, SJW=${dat.sjw})` : " | Classic CAN");
 
-      state.liveHwMode = true;
-      state.isPlaying = false;
-      state.chartZoom = null;
-      updateChartZoomUi();
-      state.liveMarkers = [];
-      state.trace = {
-        frames: [],
-        byId: new Map(),
-        tStart: 0,
-        tEnd: 0,
-        duration: 0,
-        meta: { format: "Live Hardware Stream", hasFd: false, markers: [] },
-      };
-      state.profiles.clear();
-      state.simTime = 0;
-      if (state.windowSec === "full") {
-        state.windowSec = "10";
-        el.windowSelect.value = "10";
-      }
-      refreshAllAfterLoad();
+      beginLiveChartBuffer();
       appendAdapterLog("Live CAN stream started.");
     } catch (err) {
       appendAdapterLog(`Start failed: ${err.message}`);

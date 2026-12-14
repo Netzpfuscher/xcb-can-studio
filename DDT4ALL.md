@@ -64,7 +64,7 @@ If **CAN-FD** is selected but the adapter was started without a CAN-FD data bitr
 3. On **Connection & ECU Scan**, choose **Classic CAN** or **CAN-FD**.
 4. Choose the **car/project**, then the **ECU**.
 5. Optionally click **Scan ECUs** to probe all registered CAN address pairs and list responding ECUs. Use **Select** to load that ECU definition and jump to **Layout**.
-6. Click **Start / Connect** in the persistent subview bar. The view sends the diagnostic session request and starts polling.
+6. Click **Start / Connect** in the persistent subview bar. The view sends the diagnostic session request and starts polling. Starting the DDT4all session also moves **Chart & Gauges** into the live CAN window, so raw DBC signals and newly injected markers scroll in the chart.
 7. Open **Layout** and choose a **category** and **screen**. Use **Refresh Now** for a single update, or configure **Auto** and the poll interval. If you want to correlate DDT4all values with raw traffic, start a recording and enable **Log values as marker**; every successful refresh appends one JSON marker containing all displayed values. Example label content:
    ```text
    DDT4ALL_JSON {"schema":"xcb.ddt4all.layout-values","version":1,"source":"xcb-can-studio",

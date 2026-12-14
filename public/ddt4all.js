@@ -1508,6 +1508,14 @@ async function startSession() {
     }
     state.sessionActive = true;
     state.lastSessionStartAt = Date.now();
+    window.dispatchEvent(new CustomEvent("xcb:ddt4all-session", {
+      detail: {
+        active: true,
+        href: targetHref,
+        ecu: state.meta?.ecuname || null,
+        protocol: state.protocol,
+      },
+    }));
     state.sessionInfo = data.session;
     const result = data.sessionResult || {};
     log(
@@ -1537,6 +1545,9 @@ async function stopSession(showLog = true, reason = "") {
   state.sessionStartToken++;
   state.sessionActive = false;
   state.sessionInfo = null;
+  window.dispatchEvent(new CustomEvent("xcb:ddt4all-session", {
+    detail: { active: false, protocol: state.protocol },
+  }));
   stopPollTimer();
   state.pollGeneration++;
   updateSessionButtons();
