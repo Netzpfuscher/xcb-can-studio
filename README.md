@@ -8,22 +8,175 @@ No `npm install` is required: the server uses only Node.js built-in modules, and
 
 ---
 
+## Screenshots
+
+### Chart & Gauges
+
+[![Chart and Gauges view showing a multi-signal trace, radial gauges, and bitfields](docs/screenshots/01-main-dashboard.png)](docs/screenshots/01-main-dashboard.png)
+
+*Chart & Gauges: multi-signal trace, playback, normalized signals, radial gauges, and bitfield values.*
+
+### DDT4all Diagnostics
+
+[![DDT4all Diagnostics view showing an ECU layout with live values](docs/screenshots/02-ddt4all-layout.png)](docs/screenshots/02-ddt4all-layout.png)
+
+*DDT4all Diagnostics: an ECU layout rendered from the supplied `ecu.zip`, with read values and automatic refresh.*
+
+### Battery Cell Map
+
+[![Battery Cell Map showing 96 cell voltages and per-cell resistance in milliohms](docs/screenshots/03-battery-cell-map.png)](docs/screenshots/03-battery-cell-map.png)
+
+*Battery Cell Map: all 96 cell voltages, per-cell average resistance, and the overall resistance result.*
+
+<details>
+<summary>More full-window screenshots: Files &amp; Metadata and Adapter Setup &amp; Live</summary>
+
+### Files & Metadata
+
+[![Files and Metadata view showing a loaded trace and DBC coverage](docs/screenshots/04-files-metadata.png)](docs/screenshots/04-files-metadata.png)
+
+*Files & Metadata: load a log or DBC, inspect rate/coverage/markers, and export the loaded trace as candump.*
+
+### Adapter Setup & Live
+
+[![Adapter Setup and Live view showing the virtual adapter connected and streaming](docs/screenshots/05-adapter-setup.png)](docs/screenshots/05-adapter-setup.png)
+
+*Adapter Setup & Live: select a transport, connect, configure Classic CAN or CAN-FD, record, and monitor bus health.*
+
+</details>
+
+---
+
+## Getting Started
+
+This guide is written for someone who has never worked with CAN logs before. You do **not** need a car or an adapter to try the application: a complete **Virtual** CAN bus and several virtual ECUs are built in.
+
+### Words you will see
+
+| Word | What it means here |
+| :--- | :--- |
+| **Trace / log** | A recording of CAN frames. Supported formats are `.blf`, `.asc`, `.candump`, and `.log`. |
+| **DBC** | A text file that explains what the bytes in each CAN message mean. The XCB DBC is loaded automatically. |
+| **Adapter** | The USB/CAN interface connected to the car. The built-in **Virtual** adapter simulates one. |
+| **Virtual bus** | A simulated CAN bus with realistic vehicle messages and virtual ECUs. It runs at a 2000 frame/s target. |
+| **ECU** | An electronic control unit in the car, such as the BCM, BMS, or HVAC controller. |
+| **Marker** | A timestamped note stored in a recording, such as a DDT4all screen value or a manual event. |
+| **BLF** | Vector Binary Logging Format. Binary, fast to load/save, and the default recording format. |
+
+### 1. Start the application
+
+For the portable Windows build, double-click `Start XCB CAN Studio.bat` and skip to step 2. From source:
+
+```bash
+cd xcb-can-studio
+npm start
+```
+
+Open **http://127.0.0.1:3456** in a browser. No `npm install` is required.
+
+When the page opens:
+
+- The first log in the `workspace/` folder is loaded automatically, if one exists.
+- The XCB DBC is loaded automatically.
+- The top bar shows the loaded log and DBC names. Buttons such as **Connect**, **Rec**, **Marker**, and **Export DBC** are always available there.
+
+### 2. Try it without hardware (recommended first run)
+
+1. Open **Adapter Setup & Live**.
+2. Set **Protocol / Transport** to **Virtual CANable 2.5**.
+3. Click **Connect & Query Firmware**. The connection card should show **Connected (virtual)**.
+4. Leave **Enable CAN-FD (64B)** enabled if you want to see CAN-FD traffic too.
+5. Click **Start Live Stream**. The application starts receiving simulated frames immediately and the top bar changes to **Disconnect**.
+6. Open **Chart & Gauges**. Click the search box, find a message such as `0x28A`, open it, and click **+Graph** next to **VehicleSpeed_Raw**. Click **+Gauge** next to a signal to add a dial.
+7. Use **WIN** to choose a time window and press **Play** (or scrub the timeline). The gauges and bitfields update as the cursor moves.
+8. To try diagnostics without a car, open **Tools → DDT4all Diagnostics**, scan for ECUs, open one, and render a layout. The virtual bus provides the ECUs needed for the scan.
+
+### 3. Open an existing CAN log
+
+1. Open **Files & Metadata**.
+2. Under **CAN Log / Trace File**, choose a file from the workspace. The picker includes `.blf`, `.asc`, `.candump`, and `.log` files.
+3. Click **Load Selected Log**.
+4. Check **Log File Metadata** for format, frame rate, CAN-FD count, unique IDs, DBC coverage, and embedded markers.
+5. Return to **Chart & Gauges**. Search for an ID or signal, add signals with **+Graph**, add dials with **+Gauge**, then press **Play**.
+6. To save the loaded trace as a plain-text log, click **Export candump** in **Files & Metadata**. Markers are included as `MARKER` comment lines.
+
+To load a file from your computer instead of the workspace, use **Upload Log…**.
+
+### 4. Connect a real car
+
+1. Open **Adapter Setup & Live**.
+2. Select the adapter transport: **Elmue SLCAN** for the CANable serial port, or **Candlelight** for a compatible USB device.
+3. Select the port/device, then click **Connect & Query Firmware**.
+4. Choose the bus settings for the vehicle. For the XCB CAN-FD bus, use a 500 kbit/s nominal bitrate and 2 Mbit/s data bitrate, enable **CAN-FD (64B)**, and start the live stream.
+5. Open **Chart & Gauges** to watch decoded signals live. Use **Rec** in the top bar to record the session.
+6. For diagnostics, open **Tools → DDT4all Diagnostics**, scan the bus, select an ECU, and choose a layout screen.
+
+Real CAN work can change vehicle state. Only transmit when you understand the command and the vehicle is in a safe state. Do not drive while testing unknown transmissions.
+
+### 5. Use DDT4all diagnostics
+
+1. Start the adapter and live stream first; DDT4all needs a running bus.
+2. Open **Tools → DDT4all Diagnostics**.
+3. On **Connection & ECU Scan**, choose the car definition and click **Scan ECUs**.
+4. Select an ECU and a **Layout Screen**, then click **Start / Connect**.
+5. Open the **Layout** view. Values refresh automatically. Editable fields can be changed and written; read-only fields show live values.
+6. Use **Refresh Now** for a manual read. Leave **LOG VALUES AS MARKER** off unless you want every refresh written into the active recording as a JSON marker.
+
+If an ECU is not found, check that the bus is streaming and that Classic CAN/CAN-FD settings match the vehicle. The full DDT4all workflow is described in [`DDT4ALL.md`](DDT4ALL.md).
+
+### 6. Inspect the HV battery
+
+1. Load a log or start a live stream.
+2. Open **Tools → Battery Cell Map**.
+3. Confirm the **Pack Current Signal** is `HV_Current_Cand`. The default thresholds are **Min |Current| = 10 A** and **Min ΔCurrent = 2 A**.
+4. Click **Calculate Cell Resistance**.
+5. Each cell tile shows its voltage and its own average resistance. The header shows the overall average in mΩ and the number of valid cells/intervals.
+
+The calculation uses the complete loaded trace, not only the currently visible chart window. Increase the thresholds if the result looks noisy, or lower them if there are not enough high-current intervals.
+
+### 7. Record, replay, and export
+
+- To record: start the adapter, open **Adapter Setup & Live**, choose **Dump Format**, and click **Start Recording**. **Vector BLF** is selected by default. Use **Marker** in the top bar to add timestamped markers while recording, then click **Stop & Save**.
+- Recordings are written to the workspace folder and appear in **Files & Metadata**.
+- To replay a saved log onto a connected adapter, open **Tools → CAN Log Replay**, choose the log, speed, and loop option, then start replay.
+- To export the currently loaded trace as text candump, use **Export candump** in **Files & Metadata**. BLF recordings include embedded markers; candump exports include them as comments.
+
+### 8. Where your files go
+
+- By default, logs, recordings, markers, and workspace DBCs are stored in `xcb-can-studio/workspace/`.
+- Set `XCB_WORKSPACE_DIR` to use a different folder.
+- Chart/gauge/battery layouts are saved as named layouts in `xcb-layouts.json`.
+- `ecu_def/ecu.zip` is read in place and is not extracted.
+- The server listens only on `127.0.0.1`.
+
+### First-run checklist
+
+- [ ] The application opens at `http://127.0.0.1:3456`.
+- [ ] A log and the XCB DBC are visible in the top bar.
+- [ ] Virtual adapter connects and streams.
+- [ ] At least one signal can be added to the chart.
+- [ ] DDT4all finds a virtual ECU.
+- [ ] The Battery Cell Map calculates a resistance.
+- [ ] A BLF recording can be stopped and loaded again.
+
+---
+
 ## Highlights
 
-- **Offline trace analysis** for Vector `.asc` and Linux `candump` logs, including Classic CAN and CAN-FD.
+- **Offline trace analysis** for Vector **BLF** (`.blf`), Vector `.asc`, and Linux `candump` logs, including Classic CAN and CAN-FD.
 - **Live adapter support** for an Elmue CANable 2.5 over SLCAN or Candlelight, plus a fully virtual CANable simulator.
 - **CAN and CAN-FD** bit timing, ISO-TP, UDS, and SAE J1979 OBD support.
 - **Chart & Gauges** with playback, timebase control, multi-signal charts, radial gauges, and saved layouts.
 - **DBC Editor & Discovery** with E2E CRC/alive-counter detection, a 64-byte bit matrix, signal testing, DBC editing, and export.
 - **96-cell HV battery map** synchronized with playback or live traffic, with a pack-current selector (default `HV_Current_Cand`) and an average cell-resistance calculator using only high-current intervals.
 - **Live recording and replay**: binary **Vector BLF** (`.blf`) recording by default, plus `.candump`/`.asc`, user markers embedded in the recording, and replay onto a physical adapter.
-- **DDT4all diagnostics**: browse the supplied `ecu_def/ecu.zip`, scan for ECUs with exact/approximate **version matching** against DDT4all `autoidents`, render original layouts, read/write parameters, use a raw request explorer, and optionally write every displayed layout value to the active candump/ASC recording as a **machine-readable JSON marker** after each refresh. Layout marker logging defaults off on every page load; chart labels are shortened while the recording keeps the full JSON. Starting a DDT4all session automatically switches the Chart & Gauges view to the live CAN stream.
+- **DDT4all diagnostics**: browse the supplied `ecu_def/ecu.zip`, scan for ECUs with exact/approximate **version matching** against DDT4all `autoidents`, render original layouts, read/write parameters, use a raw request explorer, and optionally write every displayed layout value to the active BLF/candump/ASC recording as a **machine-readable JSON marker** after each refresh. Layout marker logging defaults off on every page load; chart labels are shortened while the recording keeps the full JSON. Starting a DDT4all session automatically switches the Chart & Gauges view to the live CAN stream.
 - **Virtual ECUs** for testing without hardware: BCM, ESC/ABS, BMS, front camera, audio amplifier, HVAC, and a standard OBD-II ECM.
 - **Versioned XCB DBC and analysis**: [`megane-etech-xcb.dbc`](workspace/megane-etech-xcb.dbc) and [`DOCUMENTATION.md`](DOCUMENTATION.md).
 
 ---
 
-## Quick Start
+## Installation & Configuration
 
 Requirements:
 
@@ -36,13 +189,7 @@ cd xcb-can-studio
 npm start
 ```
 
-Then open:
-
-```text
-http://127.0.0.1:3456
-```
-
-You can also run `node server.js` directly.
+Then open **http://127.0.0.1:3456**. You can also run `node server.js` directly.
 
 ### Configuration
 
@@ -74,8 +221,8 @@ The Windows bundle does not require Node.js, npm, or Python for the **Virtual** 
 
 ### 1. Chart & Gauges
 
-- Load and play `.asc` or `candump` traces from `workspace/`.
-- The initial view uses **VehicleSpeedA3_Raw** in a **Full**-trace window; select another window to focus on a shorter interval.
+- Load and play `.blf`, `.asc`, or `candump` traces from `workspace/`.
+- Use **Full** to show the whole capture, or select a shorter window to focus on an interval.
 - Play, pause, loop, and scrub with a configurable timebase from `0.1x` to `10x`.
 - Sliding chart windows of 2 s, 5 s, 10 s, or the full trace.
 - Add any decoded signal as a chart line, with optional 0–100 % normalization.
